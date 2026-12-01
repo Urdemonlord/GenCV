@@ -77,6 +77,65 @@ export function listDocuments(storage: Storage = localStorage): CvSummary[] {
   return [...index].sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
+/**
+ * localStorage has no transactions: each setItem is synchronous and atomic for
+ * one key only (WHATWG HTML Standard, Web Storage API), and a write over quota
+ * throws QuotaExceededError. A document plus its index entry can therefore never
+ * be one atomic write the way the server's conditional UPDATE inside a
+ * transaction is (apps/web/lib/billing/server.ts). What this module does instead
+ * is a single apply path with a snapshot: the previous bytes of both keys are
+ * read first, and if any step throws, both keys are restored to those bytes and
+ * the error is rethrown, so a failed save or delete leaves the previous state
+ * intact. That covers every failure the code can observe (a throwing setItem).
+ * It does NOT cover a tab or browser crash between the two synchronous writes:
+ * then the document may be written while the index is not (an orphan, invisible
+ * until a later write), or removed while the index still lists it. The second
+ * case is already reconciled one layer up, not here: readLocalRecords in
+ * lib/sync/local.ts treats a summary whose body is missing as not-live and
+ * keeps its tombstone, so an interrupted delete cannot resurrect the document
+ * from the server. Filtering bodyless summaries out of listDocuments itself
+ * would break that contract (lib/sync/local.test.ts, "keeps the tombstone when
+ * a summary has no body to read"). A crash-proof store would need IndexedDB
+ * transactions, not localStorage.
+ */
+interface DocumentSnapshot {
+  docRaw: string | null;
+  indexRaw: string | null;
+}
+
+function snapshotDocument(storage: Storage, id: string): DocumentSnapshot {
+  return { docRaw: storage.getItem(docKey(id)), indexRaw: storage.getItem(INDEX_KEY) };
+}
+
+function restoreDocument(storage: Storage, id: string, snapshot: DocumentSnapshot) {
+  // Best effort: restoring can itself throw (the quota is still full), but the
+  // original error is the one the caller must see, so a failed restore never
+  // masks it.
+  try {
+    if (snapshot.docRaw === null) storage.removeItem(docKey(id));
+    else storage.setItem(docKey(id), snapshot.docRaw);
+  } catch {
+    // Keep the original error.
+  }
+  try {
+    if (snapshot.indexRaw === null) storage.removeItem(INDEX_KEY);
+    else storage.setItem(INDEX_KEY, snapshot.indexRaw);
+  } catch {
+    // Keep the original error.
+  }
+}
+
+/** Runs a document-plus-index write as one apply step: snapshot both keys, run the mutation, and on any failure restore both keys and rethrow. */
+function applyDocumentChange(storage: Storage, id: string, mutate: () => void) {
+  const snapshot = snapshotDocument(storage, id);
+  try {
+    mutate();
+  } catch (error) {
+    restoreDocument(storage, id, snapshot);
+    throw error;
+  }
+}
+
 export function loadDocument(id: string, storage: Storage = localStorage): CV | null {
   const raw = storage.getItem(docKey(id));
   if (raw === null) return null;
@@ -94,9 +153,15 @@ export function loadDocument(id: string, storage: Storage = localStorage): CV | 
  * time and the two sides would never converge.
  */
 export function saveDocument(id: string, cv: CV, storage: Storage = localStorage, updatedAt = Date.now()): number {
-  storage.setItem(docKey(id), JSON.stringify(cv));
+  // Read the index before taking the snapshot: on a first run this migrates the
+  // legacy draft, and the snapshot must be of the post-migration state, or a
+  // rollback would drop the migrated document from the index.
   const index = listDocuments(storage).filter((doc) => doc.id !== id);
-  writeIndex(storage, [summarize(id, cv, updatedAt), ...index]);
+  const next = [summarize(id, cv, updatedAt), ...index];
+  applyDocumentChange(storage, id, () => {
+    storage.setItem(docKey(id), JSON.stringify(cv));
+    writeIndex(storage, next);
+  });
   return updatedAt;
 }
 
@@ -115,6 +180,9 @@ export function duplicateDocument(id: string, storage: Storage = localStorage): 
 }
 
 export function deleteDocument(id: string, storage: Storage = localStorage) {
-  storage.removeItem(docKey(id));
-  writeIndex(storage, listDocuments(storage).filter((doc) => doc.id !== id));
+  const index = listDocuments(storage).filter((doc) => doc.id !== id);
+  applyDocumentChange(storage, id, () => {
+    storage.removeItem(docKey(id));
+    writeIndex(storage, index);
+  });
 }
