@@ -15,6 +15,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history: the format step diffs against the PR base (or the
+          # previous commit on push), so it needs more than the default depth 1.
+          fetch-depth: 0
       # Node stays installed: Next.js build/start and Playwright still run on Node.
       # Bun only replaces npm as the package manager.
       - uses: actions/setup-node@v4
@@ -25,6 +29,26 @@ jobs:
           # Pinned to the version verified locally, not `latest`, so CI stays reproducible.
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      # Format gate, scoped to files changed in this PR until the repo-wide
+      # reformat lands (Pakem finding 006 follow-up). Until then a repo-wide
+      # `prettier --check .` would fail on pre-existing drift. When the
+      # reformat lands, replace this step with `bun run format:check`.
+      - name: Check formatting of changed files
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            base="${{ github.event.pull_request.base.sha }}"
+          else
+            base="${{ github.event.before }}"
+          fi
+          case "$base" in
+            0000000000000000000000000000000000000000|"") base="HEAD~1" ;;
+          esac
+          files=$(git diff --name-only --diff-filter=ACMR "$base" HEAD -- . ':!bun.lock')
+          if [ -z "$files" ]; then
+            echo "No changed files to check."
+            exit 0
+          fi
+          echo "$files" | xargs -d '\n' bun x prettier --check --ignore-unknown
       - run: bun run lint
       - run: bun run type-check
       - run: bun run test
