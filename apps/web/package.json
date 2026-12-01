@@ -10,6 +10,8 @@
     "type-check": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "format": "prettier --write . --ignore-unknown",
+    "format:check": "prettier --check . --ignore-unknown",
     "previews": "vite-node --config vitest.config.mts scripts/render-previews.tsx"
   },
   "dependencies": {
@@ -47,6 +49,7 @@
     "eslint": "^8.49.0",
     "eslint-config-next": "15.5.27",
     "postcss": "^8.4.30",
+    "prettier": "^3.7.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^5.2.2",
     "vite-node": "^6.0.0",

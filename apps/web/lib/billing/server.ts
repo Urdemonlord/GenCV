@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 import { and, desc, eq, gt, sql } from 'drizzle-orm';
+import { getBillingConfig } from './config';
 import { AmountBusy, CustomerAlreadyPaying, MeowPay } from './meowpay.mjs';
 import { findPack } from './packs';
 import { aiCredits, creditPayments } from '@/lib/sync/schema';
@@ -17,7 +18,8 @@ export interface Panel {
 }
 
 export function panelFromEnv(): Panel {
-  return new MeowPay({ host: process.env.MEOWPAY_HOST!.trim(), apiKey: process.env.MEOWPAY_KEY!.trim() });
+  const { host, apiKey } = getBillingConfig();
+  return new MeowPay({ host, apiKey });
 }
 
 export class BillingError extends Error {
