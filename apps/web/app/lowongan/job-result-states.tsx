@@ -8,9 +8,16 @@ import type { JobMatch, View } from './job-list-types';
 /** Skeleton saat feed masih dimuat. */
 export function JobLoadingSkeleton() {
   return (
-    <div aria-busy="true" className="mt-6 grid gap-[13px]" aria-label="Memuat lowongan">
+    <div
+      aria-busy="true"
+      className="mt-6 grid gap-[13px]"
+      aria-label="Memuat lowongan"
+    >
       {[0, 1, 2].map((i) => (
-        <div key={i} className="animate-pulse rounded-2xl border border-white/20 bg-white/10 p-[18px]">
+        <div
+          key={i}
+          className="animate-pulse rounded-2xl border border-white/20 bg-white/10 p-[18px]"
+        >
           <div className="h-5 w-2/3 rounded bg-white/20" />
           <div className="mt-3 h-4 w-1/3 rounded bg-white/20" />
           <div className="mt-4 h-9 w-40 rounded bg-white/20" />
@@ -33,12 +40,19 @@ export function JobFeedFailed({
   return (
     <div className="mt-6 rounded-2xl border border-dashed border-white/40 p-10 text-center text-white">
       <FileText className="mx-auto size-10 text-white/70" aria-hidden="true" />
-      <h2 className="mt-4 text-lg font-extrabold">Feed otomatis hunter tidak bisa dijangkau</h2>
+      <h2 className="mt-4 text-lg font-extrabold">
+        Feed otomatis hunter tidak bisa dijangkau
+      </h2>
       <p className="mx-auto mt-2 max-w-md text-sm text-white/80">
-        Sebagai fallback, impor file jobs.json hasil hunter secara manual. Daftar ini tidak dikirim ke server mana pun.
+        Sebagai fallback, impor file jobs.json hasil hunter secara manual.
+        Daftar ini tidak dikirim ke server mana pun.
       </p>
       <div className="mt-5 flex justify-center gap-2">
-        <button type="button" onClick={() => fileInput.current?.click()} className={btnWhite}>
+        <button
+          type="button"
+          onClick={() => fileInput.current?.click()}
+          className={btnWhite}
+        >
           <Upload aria-hidden="true" />
           Impor jobs.json
         </button>
@@ -67,14 +81,25 @@ export function JobFeedFailed({
  * lamaran belum termasuk dalam portal ini (mockup pun menandainya
  * placeholder).
  */
-export function JobApplicationsPanel({ onShowSaved }: { onShowSaved: () => void }) {
+export function JobApplicationsPanel({
+  onShowSaved,
+}: {
+  onShowSaved: () => void;
+}) {
   return (
     <div className="mt-6 rounded-2xl bg-white p-8 text-center text-muted-foreground">
-      <h2 className="text-lg font-bold text-foreground">Lamaran Saya belum tersedia</h2>
+      <h2 className="text-lg font-bold text-foreground">
+        Lamaran Saya belum tersedia
+      </h2>
       <p className="mx-auto mt-2 max-w-md text-sm">
-        Pelacakan lamaran belum termasuk dalam portal ini. Lowongan yang kamu simpan ada di Tersimpan.
+        Pelacakan lamaran belum termasuk dalam portal ini. Lowongan yang kamu
+        simpan ada di Tersimpan.
       </p>
-      <button type="button" onClick={onShowSaved} className={`${btnPrimary} mt-5`}>
+      <button
+        type="button"
+        onClick={onShowSaved}
+        className={`${btnPrimary} mt-5`}
+      >
         Lihat Tersimpan
       </button>
     </div>
@@ -91,14 +116,17 @@ export function JobMatchBanner({ match }: { match: JobMatch }) {
           <p className="flex-1 text-sm font-bold leading-relaxed">
             Lengkapi profil dan CV untuk melihat kecocokan pekerjaan.
           </p>
-          <a href="/editor?new=1" className="rounded-[13px] bg-primary px-4 py-2.5 text-sm font-extrabold text-white">
+          <a
+            href="/editor?new=1"
+            className="rounded-[13px] bg-primary px-4 py-2.5 text-sm font-extrabold text-white"
+          >
             Buat CV
           </a>
         </div>
       ) : (
         <p className="text-sm font-bold leading-relaxed">
-          Belum ada kata kunci lowongan yang dikenali dari CV dasarmu. Tempel deskripsi lengkap di editor untuk skor
-          Job Match penuh.
+          Belum ada kata kunci lowongan yang dikenali dari CV dasarmu. Tempel
+          deskripsi lengkap di editor untuk skor Job Match penuh.
         </p>
       )}
     </div>
@@ -146,7 +174,9 @@ export function JobEmptyResults({
           </a>
         ) : (
           <button type="button" onClick={onResetFilters} className={btnPrimary}>
-            {view === 'recommended' ? 'Tampilkan semua lowongan' : 'Hapus filter'}
+            {view === 'recommended'
+              ? 'Tampilkan semua lowongan'
+              : 'Hapus filter'}
           </button>
         )}
       </div>

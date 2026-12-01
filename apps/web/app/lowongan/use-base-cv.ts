@@ -28,7 +28,7 @@ export function useBaseCv(): {
   useEffect(() => {
     const docs = listDocuments();
     setBases(docs);
-    setBaseId((prev) => prev ?? (docs[0]?.id ?? ''));
+    setBaseId((prev) => prev ?? docs[0]?.id ?? '');
   }, []);
 
   useEffect(() => {

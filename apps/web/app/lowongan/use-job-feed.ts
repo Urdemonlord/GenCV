@@ -2,7 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import { HUNTER_FEED_URL, parseHunterJobs, type HunterJob, type HunterParseResult } from '@/lib/cv/hunter';
+import {
+  HUNTER_FEED_URL,
+  parseHunterJobs,
+  type HunterJob,
+  type HunterParseResult,
+} from '@/lib/cv/hunter';
 import type { JobFeed } from './job-list-types';
 
 /**
@@ -13,10 +18,16 @@ import type { JobFeed } from './job-list-types';
 export function useJobFeed(initialFeed: HunterParseResult | null): JobFeed {
   const { toast } = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
-  const [jobs, setJobs] = useState<HunterJob[] | null>(initialFeed?.jobs ?? null);
+  const [jobs, setJobs] = useState<HunterJob[] | null>(
+    initialFeed?.jobs ?? null,
+  );
   const [skipped, setSkipped] = useState(initialFeed?.skipped ?? 0);
-  const [feedState, setFeedState] = useState<'loading' | 'loaded' | 'failed'>(initialFeed ? 'loaded' : 'loading');
-  const [feedSource, setFeedSource] = useState<'otomatis' | 'manual'>('otomatis');
+  const [feedState, setFeedState] = useState<'loading' | 'loaded' | 'failed'>(
+    initialFeed ? 'loaded' : 'loading',
+  );
+  const [feedSource, setFeedSource] = useState<'otomatis' | 'manual'>(
+    'otomatis',
+  );
 
   const loadFeed = () => {
     setFeedState('loading');
@@ -47,7 +58,9 @@ export function useJobFeed(initialFeed: HunterParseResult | null): JobFeed {
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const { jobs: parsed, skipped: dropped } = parseHunterJobs(JSON.parse(String(reader.result ?? '')));
+        const { jobs: parsed, skipped: dropped } = parseHunterJobs(
+          JSON.parse(String(reader.result ?? '')),
+        );
         if (parsed.length === 0) throw new Error();
         setJobs(parsed);
         setSkipped(dropped);
@@ -57,12 +70,21 @@ export function useJobFeed(initialFeed: HunterParseResult | null): JobFeed {
         toast({
           variant: 'destructive',
           title: 'File tidak valid',
-          description: 'Pilih file jobs.json hasil hunter (daftar lowongan), bukan file JSON CV.',
+          description:
+            'Pilih file jobs.json hasil hunter (daftar lowongan), bukan file JSON CV.',
         });
       }
     };
     reader.readAsText(file);
   };
 
-  return { jobs, skipped, feedState, feedSource, loadFeed, importFile, fileInput };
+  return {
+    jobs,
+    skipped,
+    feedState,
+    feedSource,
+    loadFeed,
+    importFile,
+    fileInput,
+  };
 }

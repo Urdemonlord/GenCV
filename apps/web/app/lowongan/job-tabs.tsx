@@ -15,12 +15,20 @@ export function JobTabs({
   // aktif selalu terlihat utuh, bukan terpotong di tepi.
   const tabButtons = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
   useEffect(() => {
-    tabButtons.current[filters.tab]?.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+    tabButtons.current[filters.tab]?.scrollIntoView({
+      behavior: 'smooth',
+      inline: 'nearest',
+      block: 'nearest',
+    });
   }, [filters.tab]);
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/30">
-      <div role="tablist" aria-label="Kategori lowongan" className="flex gap-6 overflow-x-auto scrollbar-hide max-lg:fade-x">
+      <div
+        role="tablist"
+        aria-label="Kategori lowongan"
+        className="flex gap-6 overflow-x-auto scrollbar-hide max-lg:fade-x"
+      >
         {TAB_LABELS.map((t) => (
           <button
             key={t.id}
@@ -35,7 +43,10 @@ export function JobTabs({
               filters.tab === t.id ? 'text-brand-accent' : 'text-white/85'
             }`}
           >
-            {t.label} <strong className="font-semibold opacity-80">({tabCounts[t.id]})</strong>
+            {t.label}{' '}
+            <strong className="font-semibold opacity-80">
+              ({tabCounts[t.id]})
+            </strong>
             {filters.tab === t.id && (
               <span className="absolute -bottom-px left-0 right-0 h-1 rounded bg-brand-accent" />
             )}
@@ -46,7 +57,9 @@ export function JobTabs({
         Urutkan:
         <select
           value={filters.sort}
-          onChange={(e) => filters.setSort(e.target.value as JobFilters['sort'])}
+          onChange={(e) =>
+            filters.setSort(e.target.value as JobFilters['sort'])
+          }
           className="bg-transparent outline-none [&>option]:bg-white [&>option]:text-foreground"
         >
           <option value="relevant">Paling relevan</option>

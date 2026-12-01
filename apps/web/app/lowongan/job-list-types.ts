@@ -18,7 +18,10 @@ export const SAVED_KEY = 'gencv:saved-jobs';
 /** Jumlah kartu yang tampil di awal dan tiap klik "Muat lebih banyak". */
 export const PAGE_SIZE = 12;
 
-export const HERO_COPY: Record<JobListVariant, { eyebrow: string; title: string; bar: string; lead: string }> = {
+export const HERO_COPY: Record<
+  JobListVariant,
+  { eyebrow: string; title: string; bar: string; lead: string }
+> = {
   all: {
     eyebrow: 'Portal Karier & Peluang Kerja',
     title: 'Temukan peluang kerja yang sesuai',

@@ -33,12 +33,20 @@ export function JobResultsHeader({
           : ' — dari file yang kamu impor.'}
       </p>
       {feedSource === 'manual' && (
-        <button type="button" onClick={onBackToAutoFeed} className={btnGhostLight}>
+        <button
+          type="button"
+          onClick={onBackToAutoFeed}
+          className={btnGhostLight}
+        >
           Kembali ke feed otomatis
         </button>
       )}
       {filters.filtersActive && (
-        <button type="button" onClick={filters.resetFilters} className={btnGhostLight}>
+        <button
+          type="button"
+          onClick={filters.resetFilters}
+          className={btnGhostLight}
+        >
           Reset filter
         </button>
       )}

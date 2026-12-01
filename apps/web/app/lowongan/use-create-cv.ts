@@ -5,7 +5,12 @@ import { useToast } from '@/hooks/use-toast';
 import { authClient } from '@/lib/sync/auth-client';
 import { runSyncRound } from '@/lib/sync/client';
 import { emptyCV } from '@/lib/cv/model';
-import { createDocument, duplicateDocument, loadDocument, saveDocument } from '@/lib/cv/storage';
+import {
+  createDocument,
+  duplicateDocument,
+  loadDocument,
+  saveDocument,
+} from '@/lib/cv/storage';
 import { cvTitleForJob, type HunterJob } from '@/lib/cv/hunter';
 
 /**
@@ -23,11 +28,18 @@ export function useCreateCv({
 }): (job: HunterJob) => Promise<void> {
   const router = useRouter();
   const { toast } = useToast();
-  const { data: session, isPending: sessionPending, error: sessionError } = authClient.useSession();
+  const {
+    data: session,
+    isPending: sessionPending,
+    error: sessionError,
+  } = authClient.useSession();
 
   const createCv = async (job: HunterJob) => {
     if (syncConfigured && sessionPending) {
-      toast({ title: 'Memeriksa status masuk…', description: 'Tunggu sebentar lalu coba lagi.' });
+      toast({
+        title: 'Memeriksa status masuk…',
+        description: 'Tunggu sebentar lalu coba lagi.',
+      });
       return;
     }
     if (syncConfigured && !sessionError && !session) {
@@ -42,7 +54,11 @@ export function useCreateCv({
         const copy = loadDocument(copyId);
         if (!copy) throw new Error();
         // duplicateDocument clears the previous ad; set this job's title and ad.
-        saveDocument(copyId, { ...copy, title: cvTitleForJob(job), jobDescription: job.description });
+        saveDocument(copyId, {
+          ...copy,
+          title: cvTitleForJob(job),
+          jobDescription: job.description,
+        });
         id = copyId;
       } else {
         const cv = emptyCV();
@@ -68,7 +84,11 @@ export function useCreateCv({
       const target = `/editor?id=${encodeURIComponent(id)}${needsDescription ? `&fromJob=1&jobTitle=${encodeURIComponent(job.title)}&jobUrl=${encodeURIComponent(job.jobUrl)}` : ''}`;
       router.push(target);
     } catch {
-      toast({ variant: 'destructive', title: 'Gagal membuat CV', description: 'Penyimpanan perangkat mungkin penuh.' });
+      toast({
+        variant: 'destructive',
+        title: 'Gagal membuat CV',
+        description: 'Penyimpanan perangkat mungkin penuh.',
+      });
     }
   };
 

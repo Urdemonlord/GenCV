@@ -7,7 +7,11 @@ import { SAVED_KEY, type SavedJobs } from './job-list-types';
 export function loadSaved(): Set<string> {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(SAVED_KEY) ?? '[]');
-    return new Set(Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : []);
+    return new Set(
+      Array.isArray(parsed)
+        ? parsed.filter((v): v is string => typeof v === 'string')
+        : [],
+    );
   } catch {
     return new Set();
   }
@@ -36,7 +40,11 @@ export function useSavedJobs(): SavedJobs {
         toast({ title: 'Dihapus dari tersimpan' });
       } else {
         next.add(jobUrl);
-        toast({ title: 'Lowongan disimpan', description: 'Tersimpan di perangkat ini, bisa dibuka dari menu Tersimpan.' });
+        toast({
+          title: 'Lowongan disimpan',
+          description:
+            'Tersimpan di perangkat ini, bisa dibuka dari menu Tersimpan.',
+        });
       }
       try {
         localStorage.setItem(SAVED_KEY, JSON.stringify([...next]));

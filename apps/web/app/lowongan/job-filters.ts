@@ -30,7 +30,9 @@ export function experienceBand(job: HunterJob): ExperienceBand | null {
     if (hi <= 5) return '2-5';
     return 'senior';
   }
-  const min = text.match(/\b(minimal|minimum|at least|pengalaman)\s*(\d+)\s*(tahun|years?)\b/i);
+  const min = text.match(
+    /\b(minimal|minimum|at least|pengalaman)\s*(\d+)\s*(tahun|years?)\b/i,
+  );
   if (min) {
     const years = Number(min[2]);
     if (years <= 1) return 'entry';
@@ -56,7 +58,13 @@ export function postedTime(job: HunterJob): number {
 
 /** Jumlah per tab, dihitung dari feed yang nyata (bukan angka mockup). */
 export function countTabs(jobs: HunterJob[]): Record<Tab, number> {
-  const counts: Record<Tab, number> = { all: 0, remote: 0, 'full-time': 0, 'part-time': 0, internship: 0 };
+  const counts: Record<Tab, number> = {
+    all: 0,
+    remote: 0,
+    'full-time': 0,
+    'part-time': 0,
+    internship: 0,
+  };
   for (const job of jobs) {
     counts.all += 1;
     if (tabMatches(job, 'remote')) counts.remote += 1;
@@ -102,27 +110,50 @@ export function filterAndSortJobs(
   const list = jobs.filter((job) => {
     if (input.view === 'applications') return false;
     if (input.view === 'saved' && !input.saved.has(job.jobUrl)) return false;
-    if (input.view === 'recommended' && typeof scores.get(job.jobUrl)?.score !== 'number') return false;
-    if (q && !(job.title + ' ' + job.company + ' ' + job.location).toLowerCase().includes(q)) return false;
+    if (
+      input.view === 'recommended' &&
+      typeof scores.get(job.jobUrl)?.score !== 'number'
+    )
+      return false;
+    if (
+      q &&
+      !(job.title + ' ' + job.company + ' ' + job.location)
+        .toLowerCase()
+        .includes(q)
+    )
+      return false;
     if (input.locationFilter === 'remote' && !isRemoteJob(job)) return false;
-    if (input.locationFilter === 'indonesia' && !job.location.toLowerCase().includes('indonesia')) return false;
+    if (
+      input.locationFilter === 'indonesia' &&
+      !job.location.toLowerCase().includes('indonesia')
+    )
+      return false;
     const type = normalizedType(job);
     if (input.typeFilter === 'full-time' && type !== 'full-time') return false;
     if (input.typeFilter === 'part-time' && type !== 'part-time') return false;
     if (input.typeFilter === 'contract' && type !== 'contract') return false;
-    if (input.typeFilter === 'internship' && type !== 'internship') return false;
-    if (input.experienceFilter && experienceBand(job) !== input.experienceFilter) return false;
-    if (input.sourceFilter && job.site.toLowerCase() !== input.sourceFilter) return false;
+    if (input.typeFilter === 'internship' && type !== 'internship')
+      return false;
+    if (
+      input.experienceFilter &&
+      experienceBand(job) !== input.experienceFilter
+    )
+      return false;
+    if (input.sourceFilter && job.site.toLowerCase() !== input.sourceFilter)
+      return false;
     if (!tabMatches(job, input.tab)) return false;
     return true;
   });
-  if (input.sort === 'newest') return [...list].sort((a, b) => postedTime(b) - postedTime(a));
-  if (input.sort === 'title') return [...list].sort((a, b) => a.title.localeCompare(b.title));
+  if (input.sort === 'newest')
+    return [...list].sort((a, b) => postedTime(b) - postedTime(a));
+  if (input.sort === 'title')
+    return [...list].sort((a, b) => a.title.localeCompare(b.title));
   // Paling relevan: skor tertinggi dulu, yang tanpa skor tetap di urutan hunter.
   return [...list].sort((a, b) => {
     const sa = scores.get(a.jobUrl)?.score;
     const sb = scores.get(b.jobUrl)?.score;
-    if (sa === undefined || sa === null) return sb === undefined || sb === null ? 0 : 1;
+    if (sa === undefined || sa === null)
+      return sb === undefined || sb === null ? 0 : 1;
     if (sb === undefined || sb === null) return -1;
     return sb - sa;
   });

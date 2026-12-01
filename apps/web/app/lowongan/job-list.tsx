@@ -12,7 +12,11 @@ import { useJobFeed } from './use-job-feed';
 import { useJobFilters } from './use-job-filters';
 import { useJobScores } from './use-job-scores';
 import { useSavedJobs } from './use-saved-jobs';
-import { PAGE_SIZE, type HunterParseResult, type JobListVariant } from './job-list-types';
+import {
+  PAGE_SIZE,
+  type HunterParseResult,
+  type JobListVariant,
+} from './job-list-types';
 
 /**
  * Portal lowongan Ayo Kerja — dibuat semirip mungkin dengan mockup design.md /
@@ -72,7 +76,10 @@ export function JobList({
   const createCv = useCreateCv({ syncConfigured, baseId: baseCv.baseId });
 
   const tabCounts = useMemo(() => countTabs(feed.jobs ?? []), [feed.jobs]);
-  const sourceCounts = useMemo(() => countSources(feed.jobs ?? []), [feed.jobs]);
+  const sourceCounts = useMemo(
+    () => countSources(feed.jobs ?? []),
+    [feed.jobs],
+  );
   const visibleJobs = useMemo(
     () =>
       filterAndSortJobs(
@@ -108,7 +115,11 @@ export function JobList({
 
   return (
     <>
-      <JobHero variant={variant} filters={filters} sourceCounts={sourceCounts} />
+      <JobHero
+        variant={variant}
+        filters={filters}
+        sourceCounts={sourceCounts}
+      />
 
       {/* Seksi hasil ala mockup: latar biru, kartu putih. */}
       <section className="bg-primary py-7 text-white lg:py-10">
@@ -116,7 +127,11 @@ export function JobList({
           {feed.jobs !== null && <JobMatchBanner match={match} />}
 
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
-            <JobSidebar filters={filters} savedCount={savedJobs.saved.size} sourceCounts={sourceCounts} />
+            <JobSidebar
+              filters={filters}
+              savedCount={savedJobs.saved.size}
+              sourceCounts={sourceCounts}
+            />
             <JobResults
               feed={feed}
               filters={filters}

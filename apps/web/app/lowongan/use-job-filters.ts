@@ -1,7 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { PAGE_SIZE, type JobFilters, type JobListVariant, type Sort, type Tab, type View } from './job-list-types';
+import {
+  PAGE_SIZE,
+  type JobFilters,
+  type JobListVariant,
+  type Sort,
+  type Tab,
+  type View,
+} from './job-list-types';
 
 /** Semua state filter/tab/sort/view + limit. Satu tempat, satu level. */
 export function useJobFilters(variant: JobListVariant): JobFilters {
@@ -27,7 +34,16 @@ export function useJobFilters(variant: JobListVariant): JobFilters {
   // Ganti filter/tab/sort/view kembali menampilkan halaman pertama.
   useEffect(() => {
     setLimit(PAGE_SIZE);
-  }, [query, locationFilter, typeFilter, experienceFilter, sourceFilter, tab, sort, view]);
+  }, [
+    query,
+    locationFilter,
+    typeFilter,
+    experienceFilter,
+    sourceFilter,
+    tab,
+    sort,
+    view,
+  ]);
 
   const resetFilters = () => {
     setQuery('');

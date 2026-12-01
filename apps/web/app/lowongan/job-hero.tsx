@@ -1,10 +1,25 @@
 'use client';
 
 import Link from 'next/link';
-import { BarChart3, Briefcase, ChevronDown, Layers, MapPin, Search } from 'lucide-react';
+import {
+  BarChart3,
+  Briefcase,
+  ChevronDown,
+  Layers,
+  MapPin,
+  Search,
+} from 'lucide-react';
 import { HeroArt } from '../components/landing/hero-art';
-import { HERO_TITLE_BAR, HERO_TITLE_DISPLAY } from '../components/landing/page-hero';
-import { EXPERIENCE_OPTIONS, HERO_COPY, type JobFilters, type JobListVariant } from './job-list-types';
+import {
+  HERO_TITLE_BAR,
+  HERO_TITLE_DISPLAY,
+} from '../components/landing/page-hero';
+import {
+  EXPERIENCE_OPTIONS,
+  HERO_COPY,
+  type JobFilters,
+  type JobListVariant,
+} from './job-list-types';
 
 const filterSelectClass =
   'w-full appearance-none bg-transparent py-3 text-[13px] font-extrabold text-primary outline-none sm:py-3.5 sm:text-sm [&>option]:bg-white [&>option]:text-foreground';
@@ -26,21 +41,32 @@ export function JobHero({
         <div className="grid items-center gap-8 lg:grid-cols-[1.08fr_0.92fr]">
           <div>
             <p className="flex items-center gap-2.5 text-[13px] font-black uppercase tracking-[0.045em] text-primary">
-              <span aria-hidden="true" className="inline-block size-2.5 rounded-[3px] bg-primary" />
+              <span
+                aria-hidden="true"
+                className="inline-block size-2.5 rounded-[3px] bg-primary"
+              />
               {hero.eyebrow}
             </p>
             <h1 className={HERO_TITLE_DISPLAY}>
               <span className="block">{hero.title}</span>
               <span className={HERO_TITLE_BAR}>{hero.bar}</span>
             </h1>
-            <p className="mt-4 max-w-[620px] text-base font-medium leading-[1.55] text-foreground-soft">{hero.lead}</p>
+            <p className="mt-4 max-w-[620px] text-base font-medium leading-[1.55] text-foreground-soft">
+              {hero.lead}
+            </p>
             <p className="mt-3 text-sm font-bold text-primary">
               {variant === 'remote' ? (
-                <Link href="/lowongan" className="underline-offset-4 hover:underline">
+                <Link
+                  href="/lowongan"
+                  className="underline-offset-4 hover:underline"
+                >
                   ← Lihat semua lowongan
                 </Link>
               ) : (
-                <Link href="/lowongan/remote" className="underline-offset-4 hover:underline">
+                <Link
+                  href="/lowongan/remote"
+                  className="underline-offset-4 hover:underline"
+                >
                   Lihat lowongan remote →
                 </Link>
               )}
@@ -55,7 +81,10 @@ export function JobHero({
           onSubmit={(e) => e.preventDefault()}
         >
           <label className="col-span-2 flex min-w-0 items-center gap-2.5 rounded-[14px] border-[1.5px] border-primary bg-white py-1.5 pl-4 pr-1.5 lg:col-span-1">
-            <Search className="size-5 shrink-0 text-primary" aria-hidden="true" />
+            <Search
+              className="size-5 shrink-0 text-primary"
+              aria-hidden="true"
+            />
             <span className="sr-only">Cari posisi, perusahaan, atau skill</span>
             <input
               type="search"
@@ -138,7 +167,8 @@ export function JobHero({
         </form>
         {filters.experienceFilter && (
           <p className="mt-3 text-xs font-semibold text-primary/80">
-            Filter pengalaman dicocokkan dari teks lowongan (perkiraan, bukan data resmi sumber).
+            Filter pengalaman dicocokkan dari teks lowongan (perkiraan, bukan
+            data resmi sumber).
           </p>
         )}
       </div>

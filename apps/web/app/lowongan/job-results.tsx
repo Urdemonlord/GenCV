@@ -10,7 +10,13 @@ import {
   JobFeedFailed,
   JobLoadingSkeleton,
 } from './job-result-states';
-import { type JobFeed, type JobFilters, type JobMatch, type SavedJobs, type Tab } from './job-list-types';
+import {
+  type JobFeed,
+  type JobFilters,
+  type JobMatch,
+  type SavedJobs,
+  type Tab,
+} from './job-list-types';
 
 /**
  * Seksi hasil ala mockup: latar biru, kartu putih. Merangkai tab, header
@@ -47,7 +53,11 @@ export function JobResults({
         feedState === 'loading' ? (
           <JobLoadingSkeleton />
         ) : (
-          <JobFeedFailed fileInput={feed.fileInput} importFile={feed.importFile} loadFeed={feed.loadFeed} />
+          <JobFeedFailed
+            fileInput={feed.fileInput}
+            importFile={feed.importFile}
+            loadFeed={feed.loadFeed}
+          />
         )
       ) : filters.view === 'applications' ? (
         <JobApplicationsPanel onShowSaved={() => filters.setView('saved')} />
@@ -79,7 +89,10 @@ export function JobResults({
                     job={job}
                     score={match.scores.get(job.jobUrl)?.score}
                     onCreateCv={onCreateCv}
-                    saved={{ isSaved: savedJobs.saved.has(job.jobUrl), onToggle: () => savedJobs.toggleSaved(job.jobUrl) }}
+                    saved={{
+                      isSaved: savedJobs.saved.has(job.jobUrl),
+                      onToggle: () => savedJobs.toggleSaved(job.jobUrl),
+                    }}
                   />
                 ))}
               </ul>

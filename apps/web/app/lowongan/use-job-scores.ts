@@ -27,7 +27,8 @@ export function useJobScores(
 
   const bestMatch = useMemo(() => {
     if (!jobs) return null;
-    let best: { job: HunterJob; result: KeywordMatch; score: number } | null = null;
+    let best: { job: HunterJob; result: KeywordMatch; score: number } | null =
+      null;
     for (const job of jobs) {
       const result = scores.get(job.jobUrl);
       if (!result) continue;
