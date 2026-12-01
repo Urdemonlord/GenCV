@@ -1,4 +1,4 @@
-import { isBillingConfigured } from '@/lib/billing/config';
+import { getBillingConfig, isBillingConfigured } from '@/lib/billing/config';
 import { verifyWebhook, WebhookError } from '@/lib/billing/meowpay.mjs';
 import { closePayment, markPaid, reversePayment } from '@/lib/billing/server';
 import { getDb } from '@/lib/sync/db';
@@ -12,6 +12,7 @@ export const runtime = 'nodejs';
 export async function POST(request: Request) {
   const db = getDb();
   if (!isBillingConfigured() || !db) return Response.json({ error: 'billing disabled' }, { status: 503 });
+  const { webhookSecret } = getBillingConfig();
   const raw = await request.text();
   let event;
   try {
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
       raw,
       request.headers.get('x-panel-timestamp'),
       request.headers.get('x-panel-signature'),
-      process.env.MEOWPAY_WEBHOOK_SECRET!.trim(),
+      webhookSecret,
     );
   } catch (error) {
     if (error instanceof WebhookError) return Response.json({ error: error.message }, { status: 401 });
