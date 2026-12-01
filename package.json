@@ -9,7 +9,9 @@
     "lint": "bun --filter @gencv/web lint",
     "type-check": "bun --filter @gencv/web type-check",
     "test": "bun --filter @gencv/web test",
-    "test:e2e": "bun --filter @gencv/web test:e2e"
+    "test:e2e": "bun --filter @gencv/web test:e2e",
+    "format": "prettier --write . --ignore-unknown",
+    "format:check": "prettier --check . --ignore-unknown"
   },
   "workspaces": [
     "apps/*"

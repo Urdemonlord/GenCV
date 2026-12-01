@@ -1,0 +1,2 @@
+# bun.lock is a binary-ish lockfile Prettier cannot parse; bun owns its format.
+bun.lock
