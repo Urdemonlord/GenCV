@@ -3,7 +3,13 @@
 import { deleteDocument, loadDocument, saveDocument } from '@/lib/cv/storage';
 import { normalizeCV } from '@/lib/cv/normalize';
 import { planMerge, winsOver, type SyncRecord } from './merge';
-import { pruneTombstones, readLocalRecords, saveTombstones, TombstonesUnreadableError } from './local';
+import {
+  pruneTombstones,
+  readLocalRecords,
+  recordLastSync,
+  saveTombstones,
+  TombstonesUnreadableError,
+} from './local';
 
 /**
  * One sync round, driven from the device.
@@ -43,7 +49,12 @@ const MAX_WANT_PER_REQUEST = 500;
 const MAX_UPSERTS_BYTES = 3 * 1024 * 1024;
 
 /** Metadata-only view of a record; the body is read separately, and only when it must move. */
-const toUpsert = ({ id, updatedAt, deleted, hash }: SyncRecord) => ({ id, updatedAt, deleted, hash });
+const toUpsert = ({ id, updatedAt, deleted, hash }: SyncRecord) => ({
+  id,
+  updatedAt,
+  deleted,
+  hash,
+});
 
 /**
  * Splits a list into chunks bounded by both a count and a byte budget.
@@ -64,7 +75,10 @@ function chunk<T>(items: T[], size: number, maxBytes?: number): T[][] {
     // 3 MiB could arrive as ~9 MiB and be rejected with a 413 on every retry. This module runs
     // in the browser, so `Buffer` is not available.
     const cost = maxBytes === undefined ? 0 : utf8Length(JSON.stringify(item));
-    if (current.length > 0 && (current.length >= size || bytes + cost > maxBytes!)) {
+    if (
+      current.length > 0 &&
+      (current.length >= size || bytes + cost > maxBytes!)
+    ) {
       out.push(current);
       current = [];
       bytes = 0;
@@ -103,11 +117,20 @@ const isCvBody = (value: unknown): value is Record<string, unknown> =>
  */
 let inFlight: Promise<SyncResult> | null = null;
 
-export function runSyncRound(fetchImpl: typeof fetch = fetch): Promise<SyncResult> {
+export function runSyncRound(
+  fetchImpl: typeof fetch = fetch,
+): Promise<SyncResult> {
   if (inFlight) return inFlight;
-  const round = performRound(fetchImpl).finally(() => {
-    inFlight = null;
-  });
+  const round = performRound(fetchImpl)
+    .then((result) => {
+      // Catatan tampilan saja: kapan ronde terakhir dan berhasil atau tidak,
+      // supaya editor/dashboard bisa menjawab "sudah tersinkron belum?".
+      recordLastSync(result.ok);
+      return result;
+    })
+    .finally(() => {
+      inFlight = null;
+    });
   inFlight = round;
   return round;
 }
@@ -120,7 +143,9 @@ async function performRound(fetchImpl: typeof fetch): Promise<SyncResult> {
     // Unreadable deletions mean the local picture is unknown; syncing anyway could pull back a
     // document the user deleted. Stop and say so rather than guess.
     const message =
-      error instanceof TombstonesUnreadableError ? error.message : 'Data sinkronisasi di perangkat ini tidak bisa dibaca.';
+      error instanceof TombstonesUnreadableError
+        ? error.message
+        : 'Data sinkronisasi di perangkat ini tidak bisa dibaca.';
     return { ok: false, reason: 'local-data-unreadable', message };
   }
 
@@ -136,15 +161,27 @@ async function performRound(fetchImpl: typeof fetch): Promise<SyncResult> {
   try {
     first = await post({});
   } catch {
-    return { ok: false, reason: 'offline', message: 'Tidak ada koneksi ke server sinkronisasi.' };
+    return {
+      ok: false,
+      reason: 'offline',
+      message: 'Tidak ada koneksi ke server sinkronisasi.',
+    };
   }
   if (first.status === 401) {
-    return { ok: false, reason: 'unauthenticated', message: 'Sesi masuk sudah berakhir.' };
+    return {
+      ok: false,
+      reason: 'unauthenticated',
+      message: 'Sesi masuk sudah berakhir.',
+    };
   }
 
   const firstBody = (await first.json().catch(() => ({}))) as ServerResponse;
   if (!first.ok || !firstBody.success) {
-    return { ok: false, reason: 'error', message: firstBody.error ?? 'Sinkronisasi gagal.' };
+    return {
+      ok: false,
+      reason: 'error',
+      message: firstBody.error ?? 'Sinkronisasi gagal.',
+    };
   }
 
   const plan = planMerge(local, firstBody.records ?? []);
@@ -176,7 +213,9 @@ async function performRound(fetchImpl: typeof fetch): Promise<SyncResult> {
    * leaving either out makes the panel report "tidak ada perubahan" for the one outcome a user
    * is most likely to ask about.
    */
-  const removedHere = new Set<string>(plan.deleteLocal.map((record) => record.id));
+  const removedHere = new Set<string>(
+    plan.deleteLocal.map((record) => record.id),
+  );
   const propagatedDeleteIds = new Set<string>(plan.deleteRemote);
   const received: NonNullable<ServerResponse['documents']> = [];
   /** Ids discovered mid-round that this device turned out to be behind on. */
@@ -198,7 +237,12 @@ async function performRound(fetchImpl: typeof fetch): Promise<SyncResult> {
   const absorb = (records: SyncRecord[]) => {
     const have = new Set(received.map((doc) => doc.id));
     for (const record of records) {
-      const ours = byId.get(record.id) ?? { id: record.id, updatedAt: 0, deleted: false, hash: '' };
+      const ours = byId.get(record.id) ?? {
+        id: record.id,
+        updatedAt: 0,
+        deleted: false,
+        hash: '',
+      };
       if (!winsOver(record, ours)) continue;
 
       if (record.deleted) {
@@ -247,17 +291,29 @@ async function performRound(fetchImpl: typeof fetch): Promise<SyncResult> {
     try {
       response = await post({ upserts, want });
     } catch {
-      return { ok: false, reason: 'offline', message: 'Koneksi terputus saat mengirim perubahan.' };
+      return {
+        ok: false,
+        reason: 'offline',
+        message: 'Koneksi terputus saat mengirim perubahan.',
+      };
     }
     // The session can expire between the two phases, and that is a different situation from a
     // generic failure: the caller should prompt for sign-in again, not show an error.
     if (response.status === 401) {
-      return { ok: false, reason: 'unauthenticated', message: 'Sesi masuk sudah berakhir.' };
+      return {
+        ok: false,
+        reason: 'unauthenticated',
+        message: 'Sesi masuk sudah berakhir.',
+      };
     }
 
     const body = (await response.json().catch(() => ({}))) as ServerResponse;
     if (!response.ok || !body.success) {
-      return { ok: false, reason: 'error', message: body.error ?? 'Sinkronisasi gagal saat mengirim perubahan.' };
+      return {
+        ok: false,
+        reason: 'error',
+        message: body.error ?? 'Sinkronisasi gagal saat mengirim perubahan.',
+      };
     }
 
     uploaded += upserts.length;
@@ -269,7 +325,11 @@ async function performRound(fetchImpl: typeof fetch): Promise<SyncResult> {
   // the loop is bounded too: `extraWanted` only ever receives ids from the records the server
   // just reported, and a fetched body stops it being asked for again.
   const MAX_FOLLOW_UP_ROUNDS = 10;
-  for (let attempt = 0; attempt < MAX_FOLLOW_UP_ROUNDS && extraWanted.size > 0; attempt++) {
+  for (
+    let attempt = 0;
+    attempt < MAX_FOLLOW_UP_ROUNDS && extraWanted.size > 0;
+    attempt++
+  ) {
     const batch = [...extraWanted].slice(0, MAX_WANT_PER_REQUEST);
     batch.forEach((id) => extraWanted.delete(id));
 
@@ -277,15 +337,28 @@ async function performRound(fetchImpl: typeof fetch): Promise<SyncResult> {
     try {
       response = await post({ want: batch });
     } catch {
-      return { ok: false, reason: 'offline', message: 'Koneksi terputus saat mengambil perubahan terbaru.' };
+      return {
+        ok: false,
+        reason: 'offline',
+        message: 'Koneksi terputus saat mengambil perubahan terbaru.',
+      };
     }
     if (response.status === 401) {
-      return { ok: false, reason: 'unauthenticated', message: 'Sesi masuk sudah berakhir.' };
+      return {
+        ok: false,
+        reason: 'unauthenticated',
+        message: 'Sesi masuk sudah berakhir.',
+      };
     }
 
     const body = (await response.json().catch(() => ({}))) as ServerResponse;
     if (!response.ok || !body.success) {
-      return { ok: false, reason: 'error', message: body.error ?? 'Sinkronisasi gagal saat mengambil perubahan terbaru.' };
+      return {
+        ok: false,
+        reason: 'error',
+        message:
+          body.error ?? 'Sinkronisasi gagal saat mengambil perubahan terbaru.',
+      };
     }
     received.push(...(body.documents ?? []));
     absorb(body.records ?? []);
@@ -313,7 +386,12 @@ async function performRound(fetchImpl: typeof fetch): Promise<SyncResult> {
     // Stored with the *server's* timestamp: stamping a downloaded document with the local
     // clock would make it look newer than the server next round, so it would be uploaded back
     // every time and the two sides would never converge.
-    saveDocument(incoming.id, normalizeCV(incoming.body), localStorage, incoming.updatedAt);
+    saveDocument(
+      incoming.id,
+      normalizeCV(incoming.body),
+      localStorage,
+      incoming.updatedAt,
+    );
     downloaded += 1;
   }
 
@@ -323,7 +401,12 @@ async function performRound(fetchImpl: typeof fetch): Promise<SyncResult> {
   // the round had only moments ago recorded.
   pruneAgainstLocalState();
 
-  return { ok: true, uploaded, downloaded, deleted: removedHere.size + propagatedDeleteIds.size };
+  return {
+    ok: true,
+    uploaded,
+    downloaded,
+    deleted: removedHere.size + propagatedDeleteIds.size,
+  };
 }
 
 /** Forgets tombstones for documents that exist locally right now. */

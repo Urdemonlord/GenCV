@@ -1,7 +1,13 @@
 import type { KeywordMatch } from '@/lib/cv/analysis/keywords';
 import type { HunterJob } from '@/lib/cv/hunter';
-import { isRemoteJob, normalizedType, siteName } from './job-card';
-import type { ExperienceBand, Sort, Tab, View } from './job-list-types';
+import { isRemoteJob, normalizedType, siteName } from './job-meta';
+import type {
+  ExperienceBand,
+  JobListVariant,
+  Sort,
+  Tab,
+  View,
+} from './job-list-types';
 
 /**
  * Perkiraan band pengalaman dari teks lowongan (judul + deskripsi) — BUKAN
@@ -56,8 +62,14 @@ export function postedTime(job: HunterJob): number {
   return Number.isNaN(time) ? 0 : time;
 }
 
-/** Jumlah per tab, dihitung dari feed yang nyata (bukan angka mockup). */
-export function countTabs(jobs: HunterJob[]): Record<Tab, number> {
+/**
+ * Jumlah per tab, dihitung dari feed yang nyata (bukan angka mockup).
+ * Di halaman remote, tab "Semua" berarti semua lowongan remote.
+ */
+export function countTabs(
+  jobs: HunterJob[],
+  variant: JobListVariant = 'all',
+): Record<Tab, number> {
   const counts: Record<Tab, number> = {
     all: 0,
     remote: 0,
@@ -66,6 +78,7 @@ export function countTabs(jobs: HunterJob[]): Record<Tab, number> {
     internship: 0,
   };
   for (const job of jobs) {
+    if (variant === 'remote' && !isRemoteJob(job)) continue;
     counts.all += 1;
     if (tabMatches(job, 'remote')) counts.remote += 1;
     if (tabMatches(job, 'full-time')) counts['full-time'] += 1;
@@ -75,10 +88,14 @@ export function countTabs(jobs: HunterJob[]): Record<Tab, number> {
   return counts;
 }
 
-/** Jumlah per sumber, terbanyak dulu. */
-export function countSources(jobs: HunterJob[]): [string, number][] {
+/** Jumlah per sumber, terbanyak dulu. Halaman remote hanya menghitung yang remote. */
+export function countSources(
+  jobs: HunterJob[],
+  variant: JobListVariant = 'all',
+): [string, number][] {
   const counts = new Map<string, number>();
   for (const job of jobs) {
+    if (variant === 'remote' && !isRemoteJob(job)) continue;
     const name = siteName(job.site);
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
@@ -95,6 +112,8 @@ export interface JobFilterInput {
   sourceFilter: string;
   tab: Tab;
   sort: Sort;
+  /** Halaman remote hanya menampilkan lowongan remote, tab apa pun. */
+  variant?: JobListVariant;
 }
 
 /**
@@ -108,6 +127,7 @@ export function filterAndSortJobs(
 ): HunterJob[] {
   const q = input.query.trim().toLowerCase();
   const list = jobs.filter((job) => {
+    if (input.variant === 'remote' && !isRemoteJob(job)) return false;
     if (input.view === 'applications') return false;
     if (input.view === 'saved' && !input.saved.has(job.jobUrl)) return false;
     if (
