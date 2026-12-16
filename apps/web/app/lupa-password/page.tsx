@@ -3,6 +3,7 @@ import { pageMetadata } from '@/lib/seo';
 import { SiteFooter } from '../components/landing/sections';
 import { SiteHeader } from '../components/landing/site-header';
 import { isSyncConfigured } from '@/lib/sync/config';
+import { isEmailConfigured } from '@/lib/sync/email';
 import { LupaPasswordForm } from './lupa-password-form';
 
 export const metadata: Metadata = pageMetadata({
@@ -15,7 +16,8 @@ export const metadata: Metadata = pageMetadata({
 export const dynamic = 'force-dynamic';
 
 export default function LupaPasswordPage() {
-  const configured = isSyncConfigured();
+  // Both must hold: without IRIS email the form would promise a link that never arrives.
+  const configured = isSyncConfigured() && isEmailConfigured();
 
   return (
     <>

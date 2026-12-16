@@ -44,9 +44,10 @@ function buildAuth() {
       resetPasswordTokenExpiresIn: 60 * 60,
       revokeSessionsOnPasswordReset: true,
       sendResetPassword: async ({ user, url }) => {
-        // Never throw: Better Auth already answers registered and unregistered emails
-        // identically, and a mail failure must not break that.
-        await sendResetPasswordEmail({ email: user.email, url });
+        // Fire and forget, never awaited and never throws. Better Auth answers registered
+        // and unregistered emails with the same body, but awaiting the IRIS round trip
+        // only for registered emails would leak registration through response timing.
+        void sendResetPasswordEmail({ email: user.email, url });
       },
     },
     rateLimit: {
