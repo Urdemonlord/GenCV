@@ -10,9 +10,19 @@ import { Button, Chip, Panel, ProgressBar, ScoreRing } from '@/components/ds';
 import { useToast } from '@/hooks/use-toast';
 import { authClient } from '@/lib/sync/auth-client';
 import { runSyncRound } from '@/lib/sync/client';
-import { analyzeCv, scoreLabel, type Severity } from '@/lib/cv/analysis/analyze';
+import {
+  analyzeCv,
+  scoreLabel,
+  type Severity,
+} from '@/lib/cv/analysis/analyze';
 import { matchKeywords, type KeywordMatch } from '@/lib/cv/analysis/keywords';
-import { HUNTER_FEED_URL, HUNTER_PORTALS, cvTitleForJob, parseHunterJobs, type HunterJob } from '@/lib/cv/hunter';
+import {
+  HUNTER_FEED_URL,
+  HUNTER_PORTALS,
+  cvTitleForJob,
+  parseHunterJobs,
+  type HunterJob,
+} from '@/lib/cv/hunter';
 import { emptyCV, type CV } from '@/lib/cv/model';
 import {
   createDocument,
@@ -49,21 +59,31 @@ const SEVERITY_TONE: Record<Severity, 'success' | 'warning' | 'danger'> = {
   issue: 'danger',
 };
 
-export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean }) {
+export function CareerIntelligence({
+  syncConfigured,
+}: {
+  syncConfigured: boolean;
+}) {
   const router = useRouter();
   const { toast } = useToast();
-  const { data: session, isPending: sessionPending, error: sessionError } = authClient.useSession();
+  const {
+    data: session,
+    isPending: sessionPending,
+    error: sessionError,
+  } = authClient.useSession();
   const [bases, setBases] = useState<CvSummary[]>([]);
   const [baseId, setBaseId] = useState<string | null>(null);
   const [baseDoc, setBaseDoc] = useState<CV | null>(null);
   const [jobs, setJobs] = useState<HunterJob[] | null>(null);
-  const [feedState, setFeedState] = useState<'loading' | 'loaded' | 'failed'>('loading');
+  const [feedState, setFeedState] = useState<'loading' | 'loaded' | 'failed'>(
+    'loading',
+  );
 
   useEffect(() => {
     const docs = listDocuments();
     setBases(docs);
     // Default CV terbaru (yang terakhir diisi/diubah), sama seperti /lowongan.
-    setBaseId((prev) => prev ?? (docs[0]?.id ?? ''));
+    setBaseId((prev) => prev ?? docs[0]?.id ?? '');
   }, []);
 
   useEffect(() => {
@@ -88,7 +108,10 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
 
   useEffect(loadFeed, []);
 
-  const analysis = useMemo(() => (baseDoc ? analyzeCv(baseDoc) : null), [baseDoc]);
+  const analysis = useMemo(
+    () => (baseDoc ? analyzeCv(baseDoc) : null),
+    [baseDoc],
+  );
 
   /** Skor nyata per lowongan: deskripsi bila ada, judul bila tidak. */
   const scores = useMemo(() => {
@@ -105,7 +128,10 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
     if (!jobs) return [];
     return jobs
       .map((job) => ({ job, score: scores.get(job.jobUrl)?.score ?? null }))
-      .filter((entry): entry is { job: HunterJob; score: number } => typeof entry.score === 'number')
+      .filter(
+        (entry): entry is { job: HunterJob; score: number } =>
+          typeof entry.score === 'number',
+      )
       .sort((a, b) => b.score - a.score)
       .slice(0, TOP_JOBS);
   }, [jobs, scores]);
@@ -118,7 +144,9 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
         counts.set(term, (counts.get(term) ?? 0) + 1);
       }
     }
-    return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    return [...counts.entries()].sort(
+      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+    );
   }, [topJobs, scores]);
 
   const sourceCounts = useMemo(() => {
@@ -137,11 +165,16 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
    */
   const createCv = async (job: HunterJob) => {
     if (syncConfigured && sessionPending) {
-      toast({ title: 'Memeriksa status masuk…', description: 'Tunggu sebentar lalu coba lagi.' });
+      toast({
+        title: 'Memeriksa status masuk…',
+        description: 'Tunggu sebentar lalu coba lagi.',
+      });
       return;
     }
     if (syncConfigured && !sessionError && !session) {
-      router.push(`/masuk?callbackURL=${encodeURIComponent('/career-intelligence')}`);
+      router.push(
+        `/masuk?callbackURL=${encodeURIComponent('/career-intelligence')}`,
+      );
       return;
     }
     try {
@@ -151,7 +184,11 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
         if (!copyId) throw new Error();
         const copy = loadDocument(copyId);
         if (!copy) throw new Error();
-        saveDocument(copyId, { ...copy, title: cvTitleForJob(job), jobDescription: job.description });
+        saveDocument(copyId, {
+          ...copy,
+          title: cvTitleForJob(job),
+          jobDescription: job.description,
+        });
         id = copyId;
       } else {
         const cv = emptyCV();
@@ -161,7 +198,7 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
       }
       if (syncConfigured && session) {
         try {
-          await runSyncRound();
+          await runSyncRound(fetch, session.user.id);
         } catch {
           // Best-effort: salinan lokal tetap ada, panel dashboard bisa mencoba lagi.
         }
@@ -170,11 +207,16 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
       const target = `/editor?id=${encodeURIComponent(id)}${needsDescription ? `&fromJob=1&jobTitle=${encodeURIComponent(job.title)}&jobUrl=${encodeURIComponent(job.jobUrl)}` : ''}`;
       router.push(target);
     } catch {
-      toast({ variant: 'destructive', title: 'Gagal membuat CV', description: 'Penyimpanan perangkat mungkin penuh.' });
+      toast({
+        variant: 'destructive',
+        title: 'Gagal membuat CV',
+        description: 'Penyimpanan perangkat mungkin penuh.',
+      });
     }
   };
 
-  const baseTitle = (doc: CvSummary) => doc.title || doc.headline || doc.name || 'CV tanpa judul';
+  const baseTitle = (doc: CvSummary) =>
+    doc.title || doc.headline || doc.name || 'CV tanpa judul';
 
   return (
     <>
@@ -196,8 +238,9 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
           <Panel className="p-6 text-center sm:p-10">
             <h2 className="text-xl font-bold">Belum ada CV di perangkat ini</h2>
             <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-              Halaman ini menghitung kesiapan ATS, kecocokan lowongan, dan skill gap dari CV dasarmu. Buat CV dulu,
-              lalu kembali ke sini untuk melihat hasilnya.
+              Halaman ini menghitung kesiapan ATS, kecocokan lowongan, dan skill
+              gap dari CV dasarmu. Buat CV dulu, lalu kembali ke sini untuk
+              melihat hasilnya.
             </p>
             <Button asChild variant="primary" className="mt-6">
               <Link href="/editor?new=1">Buat CV pertama</Link>
@@ -209,7 +252,10 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
           {/* CV dasar yang dipakai semua perhitungan di halaman ini. */}
           <div className="mx-auto w-full max-w-[1440px] px-4 pt-10 sm:pt-14">
             <div className="flex flex-wrap items-center gap-3">
-              <label htmlFor="ci-base-cv" className="text-sm font-semibold text-muted-foreground">
+              <label
+                htmlFor="ci-base-cv"
+                className="text-sm font-semibold text-muted-foreground"
+              >
                 CV dasar
               </label>
               <select
@@ -225,23 +271,39 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
                 ))}
               </select>
               <Button asChild variant="outline" size="sm">
-                <Link href={`/editor?id=${encodeURIComponent(baseId ?? '')}`}>Buka di editor</Link>
+                <Link href={`/editor?id=${encodeURIComponent(baseId ?? '')}`}>
+                  Buka di editor
+                </Link>
               </Button>
             </div>
           </div>
 
           {/* Kesiapan ATS — dari analyzeCv, tidak butuh feed. */}
-          <section aria-label="Kesiapan ATS" className="mx-auto w-full max-w-[1440px] px-4 py-10">
-            <h2 className="font-display text-2xl font-black tracking-[-0.02em]">Kesiapan ATS</h2>
+          <section
+            aria-label="Kesiapan ATS"
+            className="mx-auto w-full max-w-[1440px] px-4 py-10"
+          >
+            <h2 className="font-display text-2xl font-black tracking-[-0.02em]">
+              Kesiapan ATS
+            </h2>
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-              Estimasi dari aturan yang bisa dilihat — bukan ramalan apakah kamu lolos di perusahaan tertentu.
+              Estimasi dari aturan yang bisa dilihat — bukan ramalan apakah kamu
+              lolos di perusahaan tertentu.
             </p>
             {analysis ? (
               <div className="mt-6 grid gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
                 <Panel className="flex flex-col items-center p-6 text-center">
-                  <ScoreRing value={analysis.overall} size={120} label="Skor kesiapan ATS" />
-                  <p className="mt-3 text-lg font-bold text-success">{scoreLabel(analysis.overall)}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Skor keseluruhan {analysis.overall} dari 100</p>
+                  <ScoreRing
+                    value={analysis.overall}
+                    size={120}
+                    label="Skor kesiapan ATS"
+                  />
+                  <p className="mt-3 text-lg font-bold text-success">
+                    {scoreLabel(analysis.overall)}
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Skor keseluruhan {analysis.overall} dari 100
+                  </p>
                 </Panel>
                 <ul className="space-y-4">
                   {analysis.components.map((component) => (
@@ -249,14 +311,27 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
                       <Panel className="p-5">
                         <div className="flex flex-wrap items-baseline justify-between gap-2">
                           <h3 className="font-extrabold">{component.label}</h3>
-                          <span className="text-sm font-bold">{component.score}%</span>
+                          <span className="text-sm font-bold">
+                            {component.score}%
+                          </span>
                         </div>
-                        <ProgressBar className="mt-3" value={component.score} label={`Skor ${component.label}`} />
+                        <ProgressBar
+                          className="mt-3"
+                          value={component.score}
+                          label={`Skor ${component.label}`}
+                        />
                         <ul className="mt-4 space-y-2">
                           {component.findings.map((finding, index) => (
-                            <li key={index} className="flex flex-wrap items-start gap-2 text-sm">
-                              <Chip tone={SEVERITY_TONE[finding.severity]}>{SEVERITY_LABEL[finding.severity]}</Chip>
-                              <span className="min-w-0 flex-1">{finding.message}</span>
+                            <li
+                              key={index}
+                              className="flex flex-wrap items-start gap-2 text-sm"
+                            >
+                              <Chip tone={SEVERITY_TONE[finding.severity]}>
+                                {SEVERITY_LABEL[finding.severity]}
+                              </Chip>
+                              <span className="min-w-0 flex-1">
+                                {finding.message}
+                              </span>
                             </li>
                           ))}
                         </ul>
@@ -266,14 +341,21 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
                 </ul>
               </div>
             ) : (
-              <p className="mt-6 text-sm text-muted-foreground">Memuat analisis…</p>
+              <p className="mt-6 text-sm text-muted-foreground">
+                Memuat analisis…
+              </p>
             )}
           </section>
 
           {/* Lowongan paling cocok — seksi biru seperti hasil /lowongan. */}
-          <section aria-label="Lowongan paling cocok" className="bg-primary py-7 text-white lg:py-10">
+          <section
+            aria-label="Lowongan paling cocok"
+            className="bg-primary py-7 text-white lg:py-10"
+          >
             <div className="mx-auto max-w-[1440px] px-4">
-              <h2 className="font-display text-2xl font-black tracking-[-0.02em]">Lowongan paling cocok</h2>
+              <h2 className="font-display text-2xl font-black tracking-[-0.02em]">
+                Lowongan paling cocok
+              </h2>
               <p className="mt-1 max-w-2xl text-sm text-white/80">
                 {topJobs.length > 0
                   ? `${topJobs.length} lowongan dengan skor tertinggi dari CV dasarmu. Skor dihitung dari deskripsi lowongan bila ada, judul bila tidak — sama seperti Job Match di /lowongan.`
@@ -281,9 +363,16 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
               </p>
 
               {feedState === 'loading' ? (
-                <div aria-busy="true" className="mt-6 grid gap-[13px]" aria-label="Memuat lowongan">
+                <div
+                  aria-busy="true"
+                  className="mt-6 grid gap-[13px]"
+                  aria-label="Memuat lowongan"
+                >
                   {[0, 1, 2].map((i) => (
-                    <div key={i} className="animate-pulse rounded-2xl border border-white/20 bg-white/10 p-[18px]">
+                    <div
+                      key={i}
+                      className="animate-pulse rounded-2xl border border-white/20 bg-white/10 p-[18px]"
+                    >
                       <div className="h-5 w-2/3 rounded bg-white/20" />
                       <div className="mt-3 h-4 w-1/3 rounded bg-white/20" />
                     </div>
@@ -291,26 +380,36 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
                 </div>
               ) : feedState === 'failed' ? (
                 <div className="mt-6 rounded-2xl border border-dashed border-white/40 p-10 text-center text-white">
-                  <h3 className="text-lg font-extrabold">Feed lowongan tidak bisa dijangkau</h3>
+                  <h3 className="text-lg font-extrabold">
+                    Feed lowongan tidak bisa dijangkau
+                  </h3>
                   <p className="mx-auto mt-2 max-w-md text-sm text-white/80">
-                    Bagian kesiapan ATS di atas tetap tampil, karena tidak butuh feed. Coba muat ulang feed, atau
-                    buka /lowongan untuk impor manual.
+                    Bagian kesiapan ATS di atas tetap tampil, karena tidak butuh
+                    feed. Coba muat ulang feed, atau buka /lowongan untuk impor
+                    manual.
                   </p>
                   <div className="mt-5 flex justify-center gap-2">
                     <Button variant="secondary" onClick={loadFeed}>
                       Coba lagi
                     </Button>
-                    <Button asChild variant="outline" className="border-white/60 text-white hover:bg-white/10">
+                    <Button
+                      asChild
+                      variant="outline"
+                      className="border-white/60 text-white hover:bg-white/10"
+                    >
                       <Link href="/lowongan">Buka /lowongan</Link>
                     </Button>
                   </div>
                 </div>
               ) : topJobs.length === 0 ? (
                 <div className="mt-6 rounded-2xl bg-white p-[42px_18px] text-center text-muted-foreground">
-                  <h3 className="text-lg font-bold text-foreground">Belum ada kata kunci yang cocok</h3>
+                  <h3 className="text-lg font-bold text-foreground">
+                    Belum ada kata kunci yang cocok
+                  </h3>
                   <p className="mx-auto mt-2 max-w-md text-sm">
-                    Tidak ada kata kunci keahlian yang dikenali dari lowongan di feed saat ini bila dibandingkan
-                    dengan CV dasarmu. Tempel deskripsi lengkap di editor untuk skor Job Match penuh.
+                    Tidak ada kata kunci keahlian yang dikenali dari lowongan di
+                    feed saat ini bila dibandingkan dengan CV dasarmu. Tempel
+                    deskripsi lengkap di editor untuk skor Job Match penuh.
                   </p>
                   <Button asChild variant="primary" className="mt-5">
                     <Link href="/lowongan">Jelajahi semua lowongan</Link>
@@ -319,7 +418,13 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
               ) : (
                 <ul className="mt-6 grid gap-[11px]" aria-live="polite">
                   {topJobs.map(({ job, score }) => (
-                    <JobCard key={job.jobUrl} job={job} score={score} onCreateCv={createCv} headingLevel="h3" />
+                    <JobCard
+                      key={job.jobUrl}
+                      job={job}
+                      score={score}
+                      onCreateCv={createCv}
+                      headingLevel="h3"
+                    />
                   ))}
                 </ul>
               )}
@@ -327,26 +432,36 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
           </section>
 
           {/* Skill gap — dari teks lowongan teratas vs CV dasar. */}
-          <section aria-label="Skill yang belum ada di CV" className="mx-auto w-full max-w-[1440px] px-4 py-10">
-            <h2 className="font-display text-2xl font-black tracking-[-0.02em]">Skill yang belum ada di CV</h2>
+          <section
+            aria-label="Skill yang belum ada di CV"
+            className="mx-auto w-full max-w-[1440px] px-4 py-10"
+          >
+            <h2 className="font-display text-2xl font-black tracking-[-0.02em]">
+              Skill yang belum ada di CV
+            </h2>
             <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-              Keyword ini muncul di teks lowongan teratas, tapi belum disebut di CV dasarmu. Tambahkan hanya jika
-              memang kamu kuasai.
+              Keyword ini muncul di teks lowongan teratas, tapi belum disebut di
+              CV dasarmu. Tambahkan hanya jika memang kamu kuasai.
             </p>
             {feedState === 'loading' ? (
-              <p className="mt-6 text-sm text-muted-foreground">Memuat lowongan…</p>
+              <p className="mt-6 text-sm text-muted-foreground">
+                Memuat lowongan…
+              </p>
             ) : feedState === 'failed' ? (
               <p className="mt-6 text-sm text-muted-foreground">
-                Tidak bisa dihitung — feed lowongan tidak terjangkau. Coba lagi dari bagian lowongan di atas.
+                Tidak bisa dihitung — feed lowongan tidak terjangkau. Coba lagi
+                dari bagian lowongan di atas.
               </p>
             ) : topJobs.length === 0 ? (
               <p className="mt-6 text-sm text-muted-foreground">
-                Tidak ada lowongan yang bisa dibandingkan, jadi tidak ada skill gap yang bisa dihitung.
+                Tidak ada lowongan yang bisa dibandingkan, jadi tidak ada skill
+                gap yang bisa dihitung.
               </p>
             ) : skillGaps.length === 0 ? (
               <Panel className="mt-6 p-5">
                 <p className="text-sm">
-                  Semua keyword keahlian dari {topJobs.length} lowongan teratas sudah muncul di CV dasarmu.
+                  Semua keyword keahlian dari {topJobs.length} lowongan teratas
+                  sudah muncul di CV dasarmu.
                 </p>
               </Panel>
             ) : (
@@ -354,7 +469,8 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
                 {skillGaps.map(([term, count]) => (
                   <li key={term}>
                     <Chip tone="warning">
-                      {term} · disebut di {count} dari {topJobs.length} lowongan teratas
+                      {term} · disebut di {count} dari {topJobs.length} lowongan
+                      teratas
                     </Chip>
                   </li>
                 ))}
@@ -363,7 +479,10 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
           </section>
 
           {/* Dari mana data ini — cakupan feed dan board hunter. */}
-          <section aria-label="Dari mana data ini" className="mx-auto w-full max-w-[1440px] px-4 pb-14">
+          <section
+            aria-label="Dari mana data ini"
+            className="mx-auto w-full max-w-[1440px] px-4 pb-14"
+          >
             <Panel className="p-5">
               <h2 className="font-extrabold">Dari mana data ini</h2>
               <p className="mt-2 text-sm text-muted-foreground">
@@ -373,15 +492,24 @@ export function CareerIntelligence({ syncConfigured }: { syncConfigured: boolean
               </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 {HUNTER_PORTALS.map((portal) => (
-                  <Chip key={portal.name} tone={portal.status === 'aktif' ? 'primary' : 'neutral'} title={portal.note}>
-                    {portal.name} · {portal.status === 'aktif' ? 'dicari hunter harian' : 'dikumpulkan manual harian'}
+                  <Chip
+                    key={portal.name}
+                    tone={portal.status === 'aktif' ? 'primary' : 'neutral'}
+                    title={portal.note}
+                  >
+                    {portal.name} ·{' '}
+                    {portal.status === 'aktif'
+                      ? 'dicari hunter harian'
+                      : 'dikumpulkan manual harian'}
                   </Chip>
                 ))}
               </div>
               <p className="mt-3 text-xs text-muted-foreground">
-                Hunter harian mencari 9 board, tapi tidak semua board selalu mengembalikan lowongan — isi feed yang
-                tampil di atas adalah yang benar-benar ada. JobStreet dan Glints belum bisa dicari hunter otomatis:
-                tidak ada API publik / board JobSpy, tapi dikumpulkan manual setiap hari lewat koleksi harian, jadi
+                Hunter harian mencari 9 board, tapi tidak semua board selalu
+                mengembalikan lowongan — isi feed yang tampil di atas adalah
+                yang benar-benar ada. JobStreet dan Glints belum bisa dicari
+                hunter otomatis: tidak ada API publik / board JobSpy, tapi
+                dikumpulkan manual setiap hari lewat koleksi harian, jadi
                 deskripsinya sudah ada di feed.
               </p>
             </Panel>

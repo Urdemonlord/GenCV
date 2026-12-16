@@ -77,7 +77,7 @@ export function useCreateCv({
       // salinan lokal tetap ada dan panel dashboard bisa mencoba lagi.
       if (syncConfigured && session) {
         try {
-          await runSyncRound();
+          await runSyncRound(fetch, session.user.id);
         } catch {
           // Best-effort: kegagalan sinkron dilaporkan lewat panel dashboard.
         }

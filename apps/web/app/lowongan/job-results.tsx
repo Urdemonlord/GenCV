@@ -73,7 +73,34 @@ export function JobResults({
             onBackToAutoFeed={feed.loadFeed}
           />
 
-          {shownJobs.length === 0 ? (
+          {feed.backgroundFailed && (
+            <p
+              className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-white/10 px-4 py-3 text-sm text-white"
+              role="status"
+            >
+              <span className="min-w-0 flex-1">
+                Feed lengkap gagal dimuat. Yang tampil baru sebagian, pencarian
+                terbatas di daftar ini.
+              </span>
+              <button
+                type="button"
+                onClick={feed.retryBackground}
+                className="rounded-[13px] bg-brand-accent px-4 py-2 text-sm font-extrabold text-primary transition hover:brightness-105"
+              >
+                Coba lagi
+              </button>
+            </p>
+          )}
+
+          {shownJobs.length === 0 &&
+          !feed.complete &&
+          !feed.backgroundFailed ? (
+            // Feed lengkap belum tiba: kosong di potongan awal bukan berarti
+            // tidak ada hasil. Jangan tampilkan keadaan kosong dulu.
+            <p className="mt-6 text-center text-sm text-white/80" role="status">
+              Memuat semua lowongan…
+            </p>
+          ) : shownJobs.length === 0 ? (
             <JobEmptyResults
               view={filters.view}
               hasBaseDoc={!!match.baseDoc}
@@ -97,14 +124,16 @@ export function JobResults({
                   />
                 ))}
               </ul>
-              {!feed.complete && visibleJobs.length <= shownJobs.length && (
-                <p
-                  className="mt-5 text-center text-sm text-white/80"
-                  role="status"
-                >
-                  Memuat semua lowongan…
-                </p>
-              )}
+              {!feed.complete &&
+                !feed.backgroundFailed &&
+                visibleJobs.length <= shownJobs.length && (
+                  <p
+                    className="mt-5 text-center text-sm text-white/80"
+                    role="status"
+                  >
+                    Memuat semua lowongan…
+                  </p>
+                )}
               {visibleJobs.length > shownJobs.length && (
                 <div className="mt-5 flex justify-center">
                   <button

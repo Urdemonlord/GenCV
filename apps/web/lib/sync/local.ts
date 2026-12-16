@@ -19,6 +19,11 @@ const LAST_SYNC_KEY = 'gencv:last-sync';
 export interface LastSync {
   at: number;
   ok: boolean;
+  /**
+   * Akun pemilik ronde ini. Tanpa ikatan ini, akun lain yang masuk di
+   * browser yang sama akan membaca status sinkron akun sebelumnya.
+   */
+  account?: string;
 }
 
 /**
@@ -30,23 +35,29 @@ export function recordLastSync(
   ok: boolean,
   storage: Storage = localStorage,
   at = Date.now(),
+  account?: string,
 ): void {
   try {
-    storage.setItem(LAST_SYNC_KEY, JSON.stringify({ at, ok }));
+    storage.setItem(LAST_SYNC_KEY, JSON.stringify({ at, ok, account }));
   } catch {
     // Penyimpanan penuh/ditolak: status tampilan kalah penting dari ronde itu sendiri.
   }
 }
 
 /** Hasil ronde terakhir, atau null bila belum pernah / catatannya rusak. */
-export function readLastSync(storage: Storage = localStorage): LastSync | null {
+export function readLastSync(
+  storage: Storage = localStorage,
+  account?: string,
+): LastSync | null {
   try {
     const raw = storage.getItem(LAST_SYNC_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<LastSync>;
     if (typeof parsed.at !== 'number' || typeof parsed.ok !== 'boolean')
       return null;
-    return { at: parsed.at, ok: parsed.ok };
+    // Catatan akun lain (atau catatan lama tanpa akun) bukan status akun ini.
+    if (account && parsed.account !== account) return null;
+    return { at: parsed.at, ok: parsed.ok, account: parsed.account };
   } catch {
     return null;
   }

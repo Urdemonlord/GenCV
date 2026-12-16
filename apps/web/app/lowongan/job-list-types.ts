@@ -84,6 +84,15 @@ export interface JobFeed {
   feedSource: 'otomatis' | 'manual';
   /** True bila seluruh feed sudah ada di browser, bukan hanya potongan awal dari server. */
   complete: boolean;
+  /**
+   * True bila pengambilan feed lengkap di latar gagal atau kosong. Daftar
+   * yang tampil hanya potongan awal server, pencarian terbatas di situ,
+   * dan user diberi tahu plus tombol coba lagi. Tanpa flag ini halaman
+   * akan selamanya mengklaim masih memuat.
+   */
+  backgroundFailed: boolean;
+  /** Ambil ulang feed lengkap di latar setelah gagal. */
+  retryBackground: () => void;
   /** Jumlah tab/sumber dari server untuk seluruh feed, dipakai sampai feed lengkap tiba. */
   serverCounts: {
     tabCounts: Record<Tab, number>;

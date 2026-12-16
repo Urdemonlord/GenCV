@@ -119,14 +119,22 @@ let inFlight: Promise<SyncResult> | null = null;
 
 export function runSyncRound(
   fetchImpl: typeof fetch = fetch,
+  accountId?: string,
 ): Promise<SyncResult> {
   if (inFlight) return inFlight;
   const round = performRound(fetchImpl)
     .then((result) => {
-      // Catatan tampilan saja: kapan ronde terakhir dan berhasil atau tidak,
-      // supaya editor/dashboard bisa menjawab "sudah tersinkron belum?".
-      recordLastSync(result.ok);
+      // Catatan tampilan saja: kapan ronde terakhir, berhasil atau tidak,
+      // dan akun siapa, supaya editor/dashboard bisa menjawab "sudah
+      // tersinkron belum?" tanpa mencampur akun lain di browser yang sama.
+      recordLastSync(result.ok, localStorage, Date.now(), accountId);
       return result;
+    })
+    .catch((error: unknown) => {
+      // Ronde yang throw juga kegagalan sinkronisasi. Tanpa catatan ini
+      // status terakhir bisa tetap "berhasil" dari ronde sebelumnya.
+      recordLastSync(false, localStorage, Date.now(), accountId);
+      throw error;
     })
     .finally(() => {
       inFlight = null;

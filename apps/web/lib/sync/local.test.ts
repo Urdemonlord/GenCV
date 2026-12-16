@@ -252,6 +252,23 @@ describe('last sync record', () => {
     expect(readLastSync(storage)).toEqual({ at: 5678, ok: false });
   });
 
+  it('does not show one account the sync status of another', () => {
+    const storage = memoryStorage();
+    recordLastSync(true, storage, 1234, 'user-a');
+    expect(readLastSync(storage, 'user-a')).toEqual({
+      at: 1234,
+      ok: true,
+      account: 'user-a',
+    });
+    expect(readLastSync(storage, 'user-b')).toBeNull();
+  });
+
+  it('treats a legacy record without an account as not belonging to anyone', () => {
+    const storage = memoryStorage();
+    recordLastSync(true, storage, 1234);
+    expect(readLastSync(storage, 'user-a')).toBeNull();
+  });
+
   it('treats a corrupt record as never synced instead of crashing', () => {
     const storage = memoryStorage();
     storage.setItem('gencv:last-sync', 'bukan json');

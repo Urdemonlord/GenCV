@@ -10,7 +10,9 @@ import { authErrorMessage, type AuthMode } from '@/lib/sync/messages';
 
 /** Hanya path lokal yang boleh jadi tujuan kembali — bukan URL luar (open redirect). */
 function safeCallbackURL(value: string | undefined): string {
-  return value && value.startsWith('/') && !value.startsWith('//') ? value : '/dashboard';
+  return value && value.startsWith('/') && !value.startsWith('//')
+    ? value
+    : '/dashboard';
 }
 
 /**
@@ -50,7 +52,11 @@ export function AuthForm({
       // requiring it there would block every existing user.
       const result =
         mode === 'daftar'
-          ? await authClient.signUp.email({ email, password, name: name || email })
+          ? await authClient.signUp.email({
+              email,
+              password,
+              name: name || email,
+            })
           : await authClient.signIn.email({ email, password });
 
       if (result.error) {
@@ -61,7 +67,7 @@ export function AuthForm({
       // membatalkan login — panel dashboard bisa mencoba lagi, dan CV lokal
       // tetap aman di perangkat ini.
       try {
-        await runSyncRound();
+        await runSyncRound(fetch, result.data?.user?.id);
       } catch {
         // Diabaikan dengan sengaja; lihat komentar di atas.
       }
@@ -69,7 +75,9 @@ export function AuthForm({
       // the server components on the dashboard render from that cookie.
       window.location.assign(safeCallbackURL(callbackURL));
     } catch {
-      setError('Tidak bisa menghubungi server. Periksa koneksi lalu coba lagi.');
+      setError(
+        'Tidak bisa menghubungi server. Periksa koneksi lalu coba lagi.',
+      );
     } finally {
       setBusy(false);
     }
@@ -81,10 +89,15 @@ export function AuthForm({
     <div className="mx-auto w-full max-w-md px-4 py-10 sm:py-14">
       <div className="card-sticker p-6 sm:p-8">
         <p className="flex items-center gap-2.5 text-[13px] font-black uppercase tracking-[0.045em] text-primary">
-          <span aria-hidden="true" className="inline-block size-2.5 rounded-[3px] bg-primary" />
+          <span
+            aria-hidden="true"
+            className="inline-block size-2.5 rounded-[3px] bg-primary"
+          />
           Akun
         </p>
-        <h1 className="mt-4 font-display text-3xl font-black tracking-[-0.02em]">{isSignUp ? 'Buat akun' : 'Masuk'}</h1>
+        <h1 className="mt-4 font-display text-3xl font-black tracking-[-0.02em]">
+          {isSignUp ? 'Buat akun' : 'Masuk'}
+        </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {isSignUp
             ? 'Akun diperlukan untuk membuat CV baru. CV tersimpan di akunmu dan bisa dibuka dari perangkat lain.'
@@ -92,74 +105,96 @@ export function AuthForm({
         </p>
 
         <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
-        {isSignUp && (
-          <Field label="Nama" hint="Dipakai untuk menyapa kamu. Boleh dikosongkan.">
+          {isSignUp && (
+            <Field
+              label="Nama"
+              hint="Dipakai untuk menyapa kamu. Boleh dikosongkan."
+            >
+              {(control) => (
+                <Input
+                  {...control}
+                  name="name"
+                  autoComplete="name"
+                  placeholder="Nama kamu"
+                  disabled={busy}
+                />
+              )}
+            </Field>
+          )}
+
+          <Field label="Email">
             {(control) => (
-              <Input {...control} name="name" autoComplete="name" placeholder="Nama kamu" disabled={busy} />
+              <Input
+                {...control}
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="nama@contoh.com"
+                disabled={busy}
+              />
             )}
           </Field>
-        )}
 
-        <Field label="Email">
-          {(control) => (
-            <Input
-              {...control}
-              name="email"
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="nama@contoh.com"
-              disabled={busy}
-            />
+          <Field
+            label="Password"
+            hint={isSignUp ? 'Minimal 8 karakter.' : undefined}
+          >
+            {(control) => (
+              <Input
+                {...control}
+                name="password"
+                type="password"
+                required
+                minLength={8}
+                autoComplete={isSignUp ? 'new-password' : 'current-password'}
+                disabled={busy}
+              />
+            )}
+          </Field>
+
+          {error && (
+            <p
+              role="alert"
+              className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"
+            >
+              {error}
+            </p>
           )}
-        </Field>
 
-        <Field label="Password" hint={isSignUp ? 'Minimal 8 karakter.' : undefined}>
-          {(control) => (
-            <Input
-              {...control}
-              name="password"
-              type="password"
-              required
-              minLength={8}
-              autoComplete={isSignUp ? 'new-password' : 'current-password'}
-              disabled={busy}
-            />
-          )}
-        </Field>
+          <Button
+            type="submit"
+            variant="primary"
+            className="w-full"
+            disabled={busy}
+          >
+            {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
+            {busy ? 'Memproses…' : isSignUp ? 'Buat akun' : 'Masuk'}
+          </Button>
+        </form>
 
-        {error && (
-          <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        <div className="mt-6 text-sm">
+          <button
+            type="button"
+            className="text-primary hover:underline"
+            disabled={busy}
+            onClick={() => {
+              setMode(isSignUp ? 'masuk' : 'daftar');
+              setError(null);
+            }}
+          >
+            {isSignUp
+              ? 'Sudah punya akun? Masuk'
+              : 'Belum punya akun? Buat akun'}
+          </button>
+        </div>
 
-        <Button type="submit" variant="primary" className="w-full" disabled={busy}>
-          {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
-          {busy ? 'Memproses…' : isSignUp ? 'Buat akun' : 'Masuk'}
-        </Button>
-      </form>
-
-      <div className="mt-6 text-sm">
-        <button
-          type="button"
-          className="text-primary hover:underline"
-          disabled={busy}
-          onClick={() => {
-            setMode(isSignUp ? 'masuk' : 'daftar');
-            setError(null);
-          }}
-        >
-          {isSignUp ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Buat akun'}
-        </button>
-      </div>
-
-      <p className="mt-6 text-sm text-muted-foreground">
-        <Link href="/dashboard" className="hover:underline">
-          Lanjut tanpa akun
-        </Link>{' '}
-        — CV kamu tetap tersimpan di perangkat ini.
-      </p>
+        <p className="mt-6 text-sm text-muted-foreground">
+          <Link href="/dashboard" className="hover:underline">
+            Lanjut tanpa akun
+          </Link>{' '}
+          — CV kamu tetap tersimpan di perangkat ini.
+        </p>
       </div>
     </div>
   );
