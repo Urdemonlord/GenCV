@@ -5,6 +5,7 @@ import { nextCookies } from 'better-auth/next-js';
 import { getDb } from './db';
 import { account, session, user, verification } from './schema';
 import { AUTH_SECRET_ENV, authBaseUrl, isSyncConfigured, trustedOrigins } from './config';
+import { sendResetPasswordEmail } from './email';
 
 /**
  * Better Auth instance, or `null` when sync is not configured.
@@ -29,10 +30,27 @@ function buildAuth() {
     }),
     emailAndPassword: {
       enabled: true,
-      // No email provider is wired up yet, so accounts are usable immediately. Enabling
-      // verification is a follow-up once transactional email is configured.
+      // No email verification yet, so accounts are usable immediately. Reset email below is
+      // the first transactional mail; verification can follow on the same IRIS path.
       requireEmailVerification: false,
       minPasswordLength: 8,
+      // Token lives 1 hour and is single-use (Better Auth consumes it on reset). All
+      // sessions die with the old password, so a stolen session cannot survive a reset.
+      resetPasswordTokenExpiresIn: 60 * 60,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, url }) => {
+        // Never throw: Better Auth already answers registered and unregistered emails
+        // identically, and a mail failure must not break that.
+        await sendResetPasswordEmail({ email: user.email, url });
+      },
+    },
+    rateLimit: {
+      // Enabled by default in production. Reset endpoints get tighter limits than the
+      // default: they send email and accept tokens, so they are the abuse surface.
+      customRules: {
+        '/request-password-reset': { window: 60, max: 3 },
+        '/reset-password': { window: 60, max: 5 },
+      },
     },
     session: {
       // Cookie cache: a short window where the session is trusted without a DB round trip.

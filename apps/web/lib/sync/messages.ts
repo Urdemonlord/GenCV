@@ -48,6 +48,30 @@ export function authErrorMessage(error: AuthErrorLike | null | undefined, mode: 
   return 'Terjadi kesalahan. Coba lagi.';
 }
 
+/**
+ * The one answer a reset request always gives, registered email or not.
+ *
+ * Anything more specific would let anyone probe which emails have accounts.
+ */
+export const RESET_REQUEST_SENT_MESSAGE =
+  'Kalau email itu terdaftar, tautan atur ulang password sudah dikirim. Periksa kotak masuk dan folder spam. Tautan berlaku 1 jam.';
+
+/** Indonesian label for a failed password reset (expired or reused link, weak password). */
+export function resetPasswordErrorMessage(error: AuthErrorLike | null | undefined): string {
+  if (!error) return 'Terjadi kesalahan. Coba lagi.';
+  if (error.status === 503) return 'Sinkronisasi cloud belum diaktifkan di server ini.';
+  if (error.status === 429) return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
+
+  const text = (error.message ?? '').toLowerCase();
+  if (text.includes('invalid token') || text.includes('token') && (text.includes('expired') || text.includes('invalid'))) {
+    return 'Tautan sudah kedaluwarsa atau sudah dipakai. Minta tautan baru.';
+  }
+  if (text.includes('password') && (text.includes('short') || text.includes('at least'))) {
+    return 'Password minimal 8 karakter.';
+  }
+  return 'Terjadi kesalahan. Coba lagi.';
+}
+
 /** What the sync panel says about the most recent round. */
 export type SyncReason = 'offline' | 'unauthenticated' | 'error' | 'local-data-unreadable';
 

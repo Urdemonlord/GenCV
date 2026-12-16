@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authErrorMessage, syncStatusLabel, type AuthMode } from './messages';
+import { authErrorMessage, resetPasswordErrorMessage, syncStatusLabel, type AuthMode } from './messages';
 
 describe('authErrorMessage', () => {
   it('tells an existing account apart from a wrong password', () => {
@@ -69,5 +69,22 @@ describe('syncStatusLabel', () => {
       expect(label.length).toBeGreaterThan(0);
       expect(label).not.toContain('undefined');
     }
+  });
+});
+
+describe('resetPasswordErrorMessage', () => {
+  it('tells an expired or reused link apart from a weak password', () => {
+    expect(resetPasswordErrorMessage({ message: 'Invalid token' })).toContain('kedaluwarsa');
+    expect(resetPasswordErrorMessage({ message: 'Password too short' })).toBe('Password minimal 8 karakter.');
+  });
+
+  it('names rate limiting and an unconfigured server plainly', () => {
+    expect(resetPasswordErrorMessage({ status: 429 })).toContain('Terlalu banyak');
+    expect(resetPasswordErrorMessage({ status: 503 })).toContain('belum diaktifkan');
+  });
+
+  it('falls back without leaking a raw message', () => {
+    expect(resetPasswordErrorMessage({ message: 'boom 0x1f' })).toBe('Terjadi kesalahan. Coba lagi.');
+    expect(resetPasswordErrorMessage(null)).toBe('Terjadi kesalahan. Coba lagi.');
   });
 });
