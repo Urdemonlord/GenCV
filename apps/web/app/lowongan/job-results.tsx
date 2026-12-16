@@ -88,6 +88,7 @@ export function JobResults({
                     key={job.jobUrl}
                     job={job}
                     score={match.scores.get(job.jobUrl)?.score}
+                    match={match.scores.get(job.jobUrl)}
                     onCreateCv={onCreateCv}
                     saved={{
                       isSaved: savedJobs.saved.has(job.jobUrl),
@@ -96,6 +97,14 @@ export function JobResults({
                   />
                 ))}
               </ul>
+              {!feed.complete && visibleJobs.length <= shownJobs.length && (
+                <p
+                  className="mt-5 text-center text-sm text-white/80"
+                  role="status"
+                >
+                  Memuat semua lowongan…
+                </p>
+              )}
               {visibleJobs.length > shownJobs.length && (
                 <div className="mt-5 flex justify-center">
                   <button

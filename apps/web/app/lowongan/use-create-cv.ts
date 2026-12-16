@@ -12,6 +12,7 @@ import {
   saveDocument,
 } from '@/lib/cv/storage';
 import { cvTitleForJob, type HunterJob } from '@/lib/cv/hunter';
+import type { JobListVariant } from './job-list-types';
 
 /**
  * "Buat CV & Lamar" (membuat CV dari lowongan, bukan mengirim lamaran —
@@ -22,9 +23,11 @@ import { cvTitleForJob, type HunterJob } from '@/lib/cv/hunter';
 export function useCreateCv({
   syncConfigured,
   baseId,
+  variant = 'all',
 }: {
   syncConfigured: boolean;
   baseId: string | null;
+  variant?: JobListVariant;
 }): (job: HunterJob) => Promise<void> {
   const router = useRouter();
   const { toast } = useToast();
@@ -43,7 +46,10 @@ export function useCreateCv({
       return;
     }
     if (syncConfigured && !sessionError && !session) {
-      router.push(`/masuk?callbackURL=${encodeURIComponent('/lowongan')}`);
+      // Kembali ke halaman asal setelah masuk, konteks remote tidak hilang.
+      router.push(
+        `/masuk?callbackURL=${encodeURIComponent(variant === 'remote' ? '/lowongan/remote' : '/lowongan')}`,
+      );
       return;
     }
     try {

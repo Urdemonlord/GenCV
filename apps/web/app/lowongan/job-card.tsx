@@ -5,27 +5,27 @@ import Image from 'next/image';
 import { BarChart3, Bookmark, Briefcase, MapPin } from 'lucide-react';
 import { buttonVariants } from '@/components/ds';
 import type { HunterJob } from '@/lib/cv/hunter';
+import type { KeywordMatch } from '@/lib/cv/analysis/keywords';
 import { cn } from '@/lib/cn';
+import {
+  isRemoteJob,
+  normalizedType,
+  siteName,
+  type JobType,
+} from './job-meta';
+
+export {
+  isRemoteJob,
+  normalizedType,
+  siteName,
+  type JobType,
+} from './job-meta';
 
 /**
  * Kartu lowongan Ayo Kerja (mockup: kartu putih di seksi biru) dan helper
  * tampilannya. Dipakai /lowongan dan /career-intelligence supaya kedua
  * halaman selalu menampilkan kartu yang sama.
  */
-
-const SITE_NAMES: Record<string, string> = {
-  linkedin: 'LinkedIn',
-  indeed: 'Indeed',
-  glassdoor: 'Glassdoor',
-  zip_recruiter: 'ZipRecruiter',
-  hellowork: 'HelloWork',
-  bdjobs: 'BDJobs',
-  naukri: 'Naukri',
-  bayt: 'Bayt',
-  google: 'Google',
-  jobstreet: 'JobStreet',
-  glints: 'Glints',
-};
 
 /** Tile monogram perusahaan ala mockup: kuning, biru, atau biru-muda. */
 const TILE_COLORS = [
@@ -36,7 +36,8 @@ const TILE_COLORS = [
 
 function tileFor(company: string) {
   let hash = 0;
-  for (let i = 0; i < company.length; i += 1) hash = (hash + company.charCodeAt(i)) % 997;
+  for (let i = 0; i < company.length; i += 1)
+    hash = (hash + company.charCodeAt(i)) % 997;
   return TILE_COLORS[hash % TILE_COLORS.length];
 }
 
@@ -78,29 +79,6 @@ export function CompanyLogo({ job }: { job: HunterJob }) {
   );
 }
 
-export function siteName(site: string) {
-  const key = site.toLowerCase();
-  if (SITE_NAMES[key]) return SITE_NAMES[key];
-  if (!site) return 'Lainnya';
-  // Site baru yang belum dipetakan: "zip_recruiter" -> "Zip Recruiter".
-  return site
-    .split(/[_-]+/)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
-}
-
-/** jobType feed adalah teks bebas JobSpy ("fulltime", "parttime, contract", …). */
-export type JobType = 'full-time' | 'part-time' | 'internship' | 'contract';
-
-export function normalizedType(job: HunterJob): JobType | null {
-  const raw = job.jobType.toLowerCase();
-  if (raw.includes('full')) return 'full-time';
-  if (raw.includes('part')) return 'part-time';
-  if (raw.includes('intern')) return 'internship';
-  if (raw.includes('contract')) return 'contract';
-  return null;
-}
-
 const TYPE_LABEL: Record<JobType, string> = {
   'full-time': 'Full-time',
   'part-time': 'Part-time',
@@ -122,10 +100,13 @@ export function experienceText(job: HunterJob): string | null {
   if (range) return `${range[1]}–${range[2]} ${unit(range[3])}`;
   const plus = text.match(/(\d+)\s*\+\s*(tahun|years?)\b/i);
   if (plus) return `${plus[1]}+ ${unit(plus[2])}`;
-  const min = text.match(/\b(minimal|minimum|at least)\s*(\d+)\s*(tahun|years?)\b/i);
+  const min = text.match(
+    /\b(minimal|minimum|at least)\s*(\d+)\s*(tahun|years?)\b/i,
+  );
   if (min) return `${min[2]}+ ${unit(min[3])}`;
   if (/\bsenior\b/i.test(text)) return 'Senior';
-  if (/\b(entry level|fresh graduate|junior)\b/i.test(text)) return 'Entry level';
+  if (/\b(entry level|fresh graduate|junior)\b/i.test(text))
+    return 'Entry level';
   return null;
 }
 
@@ -148,17 +129,20 @@ export function relativePosted(datePosted: string): string | null {
   return `${Math.floor(days / 7)} minggu lalu`;
 }
 
-export function isRemoteJob(job: HunterJob): boolean {
-  return job.isRemote || /remote|jarak jauh/i.test(job.location ?? '');
-}
-
 // Aksi kartu: Button variant accent / brand-outline, versi ringkas.
-const btnCardAccent = cn(buttonVariants({ variant: 'accent', size: null }), 'rounded-xl px-3 py-2.5 text-xs');
-const btnCardOutline = cn(buttonVariants({ variant: 'brand-outline', size: null }), 'rounded-xl px-3 py-2.5 text-xs');
+const btnCardAccent = cn(
+  buttonVariants({ variant: 'accent', size: null }),
+  'rounded-xl px-3 py-2.5 text-xs',
+);
+const btnCardOutline = cn(
+  buttonVariants({ variant: 'brand-outline', size: null }),
+  'rounded-xl px-3 py-2.5 text-xs',
+);
 
 const META = 'inline-flex items-center gap-1.5';
 const META_ICON = 'size-[15px] text-primary';
-const PILL = 'whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-black text-primary';
+const PILL =
+  'whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-black text-primary';
 
 /**
  * Satu kartu lowongan.
@@ -171,12 +155,15 @@ const PILL = 'whitespace-nowrap rounded-full px-2.5 py-1.5 text-xs font-black te
 export function JobCard({
   job,
   score,
+  match,
   onCreateCv,
   saved,
   headingLevel: Heading = 'h2',
 }: {
   job: HunterJob;
   score: number | null | undefined;
+  /** Rincian keyword di balik skor, supaya angka % bisa dijelaskan. */
+  match?: KeywordMatch;
   onCreateCv: (job: HunterJob) => void;
   saved?: { isSaved: boolean; onToggle: () => void };
   headingLevel?: 'h2' | 'h3';
@@ -194,11 +181,18 @@ export function JobCard({
       <CompanyLogo job={job} />
       <div className="min-w-0">
         <Heading className="text-[17px] font-black leading-[1.2] tracking-[-0.025em]">
-          <a href={job.jobUrl} target="_blank" rel="noreferrer" className="hover:underline">
+          <a
+            href={job.jobUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="hover:underline"
+          >
             {job.title}
           </a>
         </Heading>
-        <p className="mt-1 text-[13px] font-bold text-foreground-soft">{job.company}</p>
+        <p className="mt-1 text-[13px] font-bold text-foreground-soft">
+          {job.company}
+        </p>
         <div className="mt-2 flex flex-wrap gap-x-[15px] gap-y-1 text-xs font-semibold text-foreground-soft">
           {job.location ? (
             <span className={META}>
@@ -225,22 +219,57 @@ export function JobCard({
           )}
         </div>
         {/* Waktu relatif dihitung dari jam server lalu jam browser; boleh beda sedikit. */}
-        <p className="mt-1.5 text-[10px] text-muted-foreground" suppressHydrationWarning>
+        <p
+          className="mt-1.5 text-[10px] text-muted-foreground"
+          suppressHydrationWarning
+        >
           Sumber: {siteName(job.site)}
           {posted ? ` · ${posted}` : ''}
         </p>
-        {notes.length > 0 && <p className="mt-1 text-xs text-muted-foreground/80">{notes.join(' · ')}</p>}
+        {notes.length > 0 && (
+          <p className="mt-1 text-xs text-muted-foreground/80">
+            {notes.join(' · ')}
+          </p>
+        )}
       </div>
       <div className="col-span-2 flex flex-wrap items-center gap-3.5 border-t border-border pt-2.5 lg:col-span-1 lg:border-0 lg:pt-0">
         {score === undefined ? (
-          <span className={cn(PILL, 'bg-surface')}>Lengkapi profil untuk Job Match</span>
+          <span className={cn(PILL, 'bg-surface')}>
+            Lengkapi profil untuk Job Match
+          </span>
         ) : score === null ? (
-          <span className={cn(PILL, 'bg-surface')}>Belum ada kata kunci yang cocok</span>
+          <span className={cn(PILL, 'bg-surface')}>
+            Belum ada kata kunci yang cocok
+          </span>
         ) : (
           <span className={cn(PILL, 'bg-brand-accent')}>✦ {score}% cocok</span>
         )}
+        {typeof score === 'number' && match && match.keywords.length > 0 && (
+          <details className="w-full text-xs text-foreground-soft">
+            <summary className="cursor-pointer font-bold text-primary">
+              Kenapa {score}%? {match.matched.length} dari{' '}
+              {match.keywords.length} keyword ada di CV dasar
+            </summary>
+            {match.matched.length > 0 && (
+              <p className="mt-1.5">
+                <span className="font-bold">Sudah ada:</span>{' '}
+                {match.matched.join(', ')}
+              </p>
+            )}
+            {match.missing.length > 0 && (
+              <p className="mt-1">
+                <span className="font-bold">Belum ada:</span>{' '}
+                {match.missing.join(', ')}. Tambahkan ke CV hanya jika memang
+                kamu kuasai.
+              </p>
+            )}
+          </details>
+        )}
         {posted && (
-          <span className="whitespace-nowrap text-[11px] font-semibold text-muted-foreground" suppressHydrationWarning>
+          <span
+            className="whitespace-nowrap text-[11px] font-semibold text-muted-foreground"
+            suppressHydrationWarning
+          >
             {posted}
           </span>
         )}
@@ -249,25 +278,39 @@ export function JobCard({
             type="button"
             onClick={saved.onToggle}
             aria-pressed={saved.isSaved}
-            aria-label={saved.isSaved ? 'Hapus dari tersimpan' : 'Simpan lowongan'}
+            aria-label={
+              saved.isSaved ? 'Hapus dari tersimpan' : 'Simpan lowongan'
+            }
             title={saved.isSaved ? 'Tersimpan' : 'Simpan'}
             className={cn(
               'grid size-[38px] shrink-0 place-items-center rounded-[9px] text-primary transition hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-              saved.isSaved && 'bg-surface'
+              saved.isSaved && 'bg-surface',
             )}
           >
-            <Bookmark className="size-[21px]" fill={saved.isSaved ? 'currentColor' : 'none'} aria-hidden="true" />
+            <Bookmark
+              className="size-[21px]"
+              fill={saved.isSaved ? 'currentColor' : 'none'}
+              aria-hidden="true"
+            />
           </button>
         )}
         <div className="flex w-full flex-wrap gap-2 lg:w-auto">
           <button
             type="button"
             onClick={() => onCreateCv(job)}
-            className={cn(btnCardAccent, 'flex-1 lg:min-w-[145px] lg:flex-none')}
+            className={cn(
+              btnCardAccent,
+              'flex-1 lg:min-w-[145px] lg:flex-none',
+            )}
           >
             Buat CV &amp; Lamar ↗
           </button>
-          <a href={job.jobUrl} target="_blank" rel="noreferrer" className={cn(btnCardOutline, 'flex-1 lg:flex-none')}>
+          <a
+            href={job.jobUrl}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(btnCardOutline, 'flex-1 lg:flex-none')}
+          >
             Lihat Detail
           </a>
         </div>

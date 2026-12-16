@@ -14,7 +14,7 @@ import { useJobScores } from './use-job-scores';
 import { useSavedJobs } from './use-saved-jobs';
 import {
   PAGE_SIZE,
-  type HunterParseResult,
+  type InitialFeed,
   type JobListVariant,
 } from './job-list-types';
 
@@ -65,7 +65,7 @@ export function JobList({
   syncConfigured: boolean;
   variant?: JobListVariant;
   /** Feed yang sudah diambil server; null bila gagal, lalu browser mencoba sendiri. */
-  initialFeed: HunterParseResult | null;
+  initialFeed: InitialFeed | null;
 }) {
   const filters = useJobFilters(variant);
   const feed = useJobFeed(initialFeed);
@@ -73,12 +73,27 @@ export function JobList({
   const { scores, bestMatch } = useJobScores(feed.jobs, baseCv.baseDoc);
   const match = { ...baseCv, scores, bestMatch };
   const savedJobs = useSavedJobs();
-  const createCv = useCreateCv({ syncConfigured, baseId: baseCv.baseId });
+  const createCv = useCreateCv({
+    syncConfigured,
+    baseId: baseCv.baseId,
+    variant,
+  });
 
-  const tabCounts = useMemo(() => countTabs(feed.jobs ?? []), [feed.jobs]);
+  // Sampai feed lengkap tiba dari browser, jumlah tab/sumber dari server
+  // (dihitung dari seluruh feed) yang benar, bukan dari 24 potongan awal.
+  const tabCounts = useMemo(
+    () =>
+      !feed.complete && feed.serverCounts
+        ? feed.serverCounts.tabCounts
+        : countTabs(feed.jobs ?? [], variant),
+    [feed.jobs, feed.complete, feed.serverCounts, variant],
+  );
   const sourceCounts = useMemo(
-    () => countSources(feed.jobs ?? []),
-    [feed.jobs],
+    () =>
+      !feed.complete && feed.serverCounts
+        ? feed.serverCounts.sourceCounts
+        : countSources(feed.jobs ?? [], variant),
+    [feed.jobs, feed.complete, feed.serverCounts, variant],
   );
   const visibleJobs = useMemo(
     () =>
@@ -94,6 +109,7 @@ export function JobList({
           sourceFilter: filters.sourceFilter,
           tab: filters.tab,
           sort: filters.sort,
+          variant,
         },
         scores,
       ),
@@ -109,6 +125,7 @@ export function JobList({
       filters.tab,
       filters.sort,
       scores,
+      variant,
     ],
   );
   const shownJobs = visibleJobs.slice(0, filters.limit);

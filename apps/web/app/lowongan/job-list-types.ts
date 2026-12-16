@@ -82,9 +82,28 @@ export interface JobFeed {
   skipped: number;
   feedState: 'loading' | 'loaded' | 'failed';
   feedSource: 'otomatis' | 'manual';
+  /** True bila seluruh feed sudah ada di browser, bukan hanya potongan awal dari server. */
+  complete: boolean;
+  /** Jumlah tab/sumber dari server untuk seluruh feed, dipakai sampai feed lengkap tiba. */
+  serverCounts: {
+    tabCounts: Record<Tab, number>;
+    sourceCounts: [string, number][];
+  } | null;
   loadFeed: () => void;
   importFile: (file: File | undefined) => void;
   fileInput: RefObject<HTMLInputElement | null>;
+}
+
+/**
+ * Potongan feed yang dirender server: 24 lowongan pertama saja, supaya HTML
+ * awal tidak membawa 569 deskripsi penuh. Browser mengambil sisanya di latar.
+ * Jumlah tab/sumber tetap dihitung server dari seluruh feed.
+ */
+export interface InitialFeed {
+  jobs: HunterJob[];
+  skipped: number;
+  tabCounts: Record<Tab, number>;
+  sourceCounts: [string, number][];
 }
 
 /** Lowongan tersimpan di perangkat ini, dimiliki hook useSavedJobs. */

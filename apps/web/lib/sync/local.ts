@@ -13,6 +13,44 @@ import { hashText, isRecordLike, type SyncRecord } from './merge';
  */
 
 const TOMBSTONE_KEY = 'gencv:sync-tombstones';
+const LAST_SYNC_KEY = 'gencv:last-sync';
+
+/** Hasil ronde sinkronisasi terakhir di perangkat ini, untuk ditampilkan ke user. */
+export interface LastSync {
+  at: number;
+  ok: boolean;
+}
+
+/**
+ * Catat hasil ronde terakhir. Ini hanya catatan tampilan ("terakhir sinkron
+ * …"), bukan bagian protokol: gagal menulisnya tidak boleh menggagalkan
+ * sinkronisasi yang sebenarnya sudah selesai.
+ */
+export function recordLastSync(
+  ok: boolean,
+  storage: Storage = localStorage,
+  at = Date.now(),
+): void {
+  try {
+    storage.setItem(LAST_SYNC_KEY, JSON.stringify({ at, ok }));
+  } catch {
+    // Penyimpanan penuh/ditolak: status tampilan kalah penting dari ronde itu sendiri.
+  }
+}
+
+/** Hasil ronde terakhir, atau null bila belum pernah / catatannya rusak. */
+export function readLastSync(storage: Storage = localStorage): LastSync | null {
+  try {
+    const raw = storage.getItem(LAST_SYNC_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LastSync>;
+    if (typeof parsed.at !== 'number' || typeof parsed.ok !== 'boolean')
+      return null;
+    return { at: parsed.at, ok: parsed.ok };
+  } catch {
+    return null;
+  }
+}
 
 /** Raised when the stored deletions cannot be read. Sync must stop, not guess. */
 export class TombstonesUnreadableError extends Error {
@@ -40,14 +78,17 @@ export function readTombstones(storage: Storage = localStorage): SyncRecord[] {
   } catch {
     throw new TombstonesUnreadableError('bukan JSON yang valid');
   }
-  if (!Array.isArray(parsed)) throw new TombstonesUnreadableError('bentuknya bukan array');
+  if (!Array.isArray(parsed))
+    throw new TombstonesUnreadableError('bentuknya bukan array');
 
   const records: SyncRecord[] = [];
   for (const entry of parsed) {
     // The same validator the server uses, so a record this device stores can never be one the
     // server would reject on every round.
     if (!isRecordLike(entry) || entry.deleted !== true) {
-      throw new TombstonesUnreadableError('ada catatan penghapusan yang bentuknya tidak sah');
+      throw new TombstonesUnreadableError(
+        'ada catatan penghapusan yang bentuknya tidak sah',
+      );
     }
     records.push(entry);
   }
@@ -55,7 +96,9 @@ export function readTombstones(storage: Storage = localStorage): SyncRecord[] {
 }
 
 /** Reads the tombstones, or `null` when they are unreadable (the caller reports, not crashes). */
-export function tryReadTombstones(storage: Storage = localStorage): SyncRecord[] | null {
+export function tryReadTombstones(
+  storage: Storage = localStorage,
+): SyncRecord[] | null {
   try {
     return readTombstones(storage);
   } catch {
@@ -80,8 +123,12 @@ function writeTombstones(tombstones: SyncRecord[], storage: Storage) {
  * push an empty CV, and treating it as absent would drop the deletion and resurrect the
  * document from the server.
  */
-export function readLocalRecords(storage: Storage = localStorage): SyncRecord[] {
-  const tombstones = new Map(readTombstones(storage).map((record) => [record.id, record]));
+export function readLocalRecords(
+  storage: Storage = localStorage,
+): SyncRecord[] {
+  const tombstones = new Map(
+    readTombstones(storage).map((record) => [record.id, record]),
+  );
   const records: SyncRecord[] = [];
 
   for (const summary of listDocuments(storage)) {
@@ -106,21 +153,40 @@ export function readLocalRecords(storage: Storage = localStorage): SyncRecord[] 
  * Reusing the old timestamp would let a server copy written after that save outrank the
  * deletion, and the deleted CV would be downloaded back.
  */
-export function recordDeletion(record: SyncRecord, storage: Storage = localStorage, deletedAt = Date.now()): void {
-  const tombstones = readTombstones(storage).filter((existing) => existing.id !== record.id);
-  tombstones.push({ ...record, deleted: true, updatedAt: Math.max(deletedAt, record.updatedAt) });
+export function recordDeletion(
+  record: SyncRecord,
+  storage: Storage = localStorage,
+  deletedAt = Date.now(),
+): void {
+  const tombstones = readTombstones(storage).filter(
+    (existing) => existing.id !== record.id,
+  );
+  tombstones.push({
+    ...record,
+    deleted: true,
+    updatedAt: Math.max(deletedAt, record.updatedAt),
+  });
   writeTombstones(tombstones, storage);
 }
 
 /** Adds tombstones (the outcome of a merge round) without dropping the existing ones. */
-export function saveTombstones(records: SyncRecord[], storage: Storage = localStorage): void {
-  const merged = new Map(readTombstones(storage).map((record) => [record.id, record]));
-  for (const record of records) merged.set(record.id, { ...record, deleted: true });
+export function saveTombstones(
+  records: SyncRecord[],
+  storage: Storage = localStorage,
+): void {
+  const merged = new Map(
+    readTombstones(storage).map((record) => [record.id, record]),
+  );
+  for (const record of records)
+    merged.set(record.id, { ...record, deleted: true });
   writeTombstones([...merged.values()], storage);
 }
 
 /** Drops tombstones for documents that exist again, so they stop being reported. */
-export function pruneTombstones(liveIds: string[], storage: Storage = localStorage): void {
+export function pruneTombstones(
+  liveIds: string[],
+  storage: Storage = localStorage,
+): void {
   const live = new Set(liveIds);
   writeTombstones(
     readTombstones(storage).filter((record) => !live.has(record.id)),

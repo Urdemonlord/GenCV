@@ -303,3 +303,29 @@ describe('filterAndSortJobs', () => {
     ]);
   });
 });
+
+describe('variant remote', () => {
+  const jobs = [
+    job({ jobUrl: 'https://example.com/remote', isRemote: true }),
+    job({
+      jobUrl: 'https://example.com/onsite',
+      isRemote: false,
+      location: 'Jakarta, Indonesia',
+    }),
+  ];
+
+  it('tab Semua di halaman remote tidak menampilkan lowongan non-remote', () => {
+    const result = filterAndSortJobs(
+      jobs,
+      { ...BASE_INPUT, tab: 'all', variant: 'remote' },
+      new Map(),
+    );
+    expect(result.map((j) => j.jobUrl)).toEqual(['https://example.com/remote']);
+  });
+
+  it('jumlah tab dan sumber halaman remote hanya menghitung yang remote', () => {
+    expect(countTabs(jobs, 'remote').all).toBe(1);
+    expect(countTabs(jobs).all).toBe(2);
+    expect(countSources(jobs, 'remote')).toEqual([['LinkedIn', 1]]);
+  });
+});

@@ -3,8 +3,8 @@ import { pageMetadata } from '@/lib/seo';
 import { SiteFooter } from '../components/landing/sections';
 import { SiteHeader } from '../components/landing/site-header';
 import { isSyncConfigured } from '@/lib/sync/config';
-import { fetchHunterFeed } from '@/lib/cv/hunter-feed';
 import { JobList } from './job-list';
+import { fetchInitialFeed } from './initial-feed';
 
 export const metadata: Metadata = pageMetadata({
   title: 'Lowongan Kerja Terbaru',
@@ -20,14 +20,18 @@ export const dynamic = 'force-dynamic';
 // Tema mockup sekarang global (globals.css), jadi pembungkus lokal di sini
 // tidak diperlukan lagi.
 export default async function LowonganPage() {
-  // Lowongan dirender di server supaya ada di HTML (terindeks, tampil tanpa
-  // menunggu JS). Feed di-cache satu jam; lihat fetchHunterFeed.
-  const initialFeed = await fetchHunterFeed();
+  // 24 lowongan pertama dirender di server supaya ada di HTML (terindeks,
+  // tampil tanpa menunggu JS) tanpa membawa seluruh feed. Browser mengambil
+  // sisanya di latar; lihat fetchInitialFeed dan useJobFeed.
+  const initialFeed = await fetchInitialFeed('all');
   return (
     <>
       <SiteHeader />
       <main className="min-h-[60vh]">
-        <JobList syncConfigured={isSyncConfigured()} initialFeed={initialFeed} />
+        <JobList
+          syncConfigured={isSyncConfigured()}
+          initialFeed={initialFeed}
+        />
       </main>
       <SiteFooter />
     </>

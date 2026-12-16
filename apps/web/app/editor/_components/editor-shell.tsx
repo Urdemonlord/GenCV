@@ -3,21 +3,33 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Check, Gauge, LayoutGrid, Pencil, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Gauge,
+  LayoutGrid,
+  Pencil,
+  X,
+} from 'lucide-react';
 import { Button, NavItem, Select, Skeleton, Tabs } from '@/components/ds';
 import { cn } from '@/lib/cn';
 import { analyzeCv } from '@/lib/cv/analysis/analyze';
 import { useCvDocument } from '@/lib/cv/use-cv-document';
-import { relativeTimeLabel } from '@/lib/relative-time';
 import { ExportMenu } from './export-menu';
+import { SaveStatus } from './save-status';
 import { PreviewPanel, type PreviewTab } from './preview-panel';
 import { EDITOR_SECTIONS } from './sections';
 
-function savedLabel(savedAt: number | null, now: number): string {
-  return savedAt ? `Tersimpan di perangkat ini · ${relativeTimeLabel(savedAt, now)}` : 'Belum tersimpan';
-}
-
-export function EditorShell({ id, jobNotice }: { id: string; jobNotice?: { title: string; url: string } }) {
+export function EditorShell({
+  id,
+  jobNotice,
+  syncConfigured,
+}: {
+  id: string;
+  jobNotice?: { title: string; url: string };
+  syncConfigured: boolean;
+}) {
   const { cv, update, status, ready, savedAt, saveError } = useCvDocument(id);
   const [sectionIndex, setSectionIndex] = useState(0);
   const [mobileView, setMobileView] = useState<'form' | 'preview'>('form');
@@ -56,8 +68,8 @@ export function EditorShell({ id, jobNotice }: { id: string; jobNotice?: { title
         <div className="max-w-sm text-center">
           <h1 className="text-xl font-bold">CV tidak ditemukan</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            CV ini mungkin sudah dihapus, atau disimpan di perangkat/browser lain. Data CV hanya tersimpan di perangkat tempat kamu
-            membuatnya.
+            CV ini mungkin sudah dihapus, atau disimpan di perangkat/browser
+            lain. Data CV hanya tersimpan di perangkat tempat kamu membuatnya.
           </p>
           <Button asChild variant="primary" className="mt-6">
             <Link href="/dashboard">Ke daftar CV saya</Link>
@@ -70,9 +82,19 @@ export function EditorShell({ id, jobNotice }: { id: string; jobNotice?: { title
   return (
     <div className="flex h-dvh flex-col overflow-x-hidden">
       <header className="flex flex-wrap items-center gap-3 border-b border-primary/15 bg-brand-accent px-4 py-2.5">
-        <Link href="/" className="flex items-center gap-2 text-lg font-bold" aria-label="Ayo Kerja beranda">
+        <Link
+          href="/"
+          className="flex items-center gap-2 text-lg font-bold"
+          aria-label="Ayo Kerja beranda"
+        >
           {/* Logo yang sama dengan header situs (dipotong dari elemen-desain.png). */}
-          <Image src="/ayo-kerja-logo.png" alt="" width={744} height={178} className="h-[26px] w-auto" />
+          <Image
+            src="/ayo-kerja-logo.png"
+            alt=""
+            width={744}
+            height={178}
+            className="h-[26px] w-auto"
+          />
         </Link>
         <Button asChild variant="ghost" size="sm">
           <Link href="/dashboard">
@@ -93,11 +115,21 @@ export function EditorShell({ id, jobNotice }: { id: string; jobNotice?: { title
             onChange={(e) => update((p) => ({ ...p, title: e.target.value }))}
             className="w-48 min-w-0 truncate rounded-md bg-transparent px-1 py-0.5 text-sm font-bold text-foreground placeholder:text-foreground hover:bg-white/60"
           />
-          <Pencil className="size-3.5 shrink-0 text-foreground-soft" aria-hidden="true" />
-          <span className={cn('hidden text-xs md:inline', saveError ? 'text-destructive' : 'text-foreground-soft')} aria-live="polite">
-            {saveError ? 'Gagal menyimpan di perangkat (penyimpanan penuh?)' : ready ? savedLabel(savedAt, now) : ''}
-          </span>
+          <Pencil
+            className="size-3.5 shrink-0 text-foreground-soft"
+            aria-hidden="true"
+          />
         </div>
+
+        {/* Status simpan/sinkron selalu terlihat, termasuk di HP. */}
+        <SaveStatus
+          docId={id}
+          ready={ready}
+          savedAt={savedAt}
+          saveError={saveError}
+          now={now}
+          syncConfigured={syncConfigured}
+        />
 
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           <Tabs
@@ -111,22 +143,38 @@ export function EditorShell({ id, jobNotice }: { id: string; jobNotice?: { title
             ]}
           />
           {ready && (
-            <Button variant="outline" size="sm" onClick={openAnalysis} aria-label={`Analisis ATS, skor ${analysis.overall} dari 100`}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={openAnalysis}
+              aria-label={`Analisis ATS, skor ${analysis.overall} dari 100`}
+            >
               <Gauge aria-hidden="true" />
               <span className="hidden sm:inline">Analisis ATS</span>
-              <span className="rounded bg-primary px-1.5 text-xs font-bold text-primary-foreground">{analysis.overall}</span>
+              <span className="rounded bg-primary px-1.5 text-xs font-bold text-primary-foreground">
+                {analysis.overall}
+              </span>
             </Button>
           )}
-          <ExportMenu cv={cv} update={update} docId={id} onOpenJobMatch={openJobMatch} />
+          <ExportMenu
+            cv={cv}
+            update={update}
+            docId={id}
+            onOpenJobMatch={openJobMatch}
+          />
         </div>
       </header>
 
       {jobNotice && ready && !cv.jobDescription.trim() && !noticeDismissed && (
-        <div className="flex flex-wrap items-center gap-3 border-b border-border bg-surface px-4 py-3" role="status">
+        <div
+          className="flex flex-wrap items-center gap-3 border-b border-border bg-surface px-4 py-3"
+          role="status"
+        >
           <p className="min-w-0 flex-1 text-sm text-foreground">
-            CV ini dibuat dari lowongan <strong>{jobNotice.title}</strong>. Deskripsi lowongan tidak dibawa feed, jadi Job
-            Match belum bisa menghitung skor — buka lowongan aslinya, salin deskripsinya, lalu tempel di Job Match.
-            Ayo Kerja tidak mengarang deskripsi.
+            CV ini dibuat dari lowongan <strong>{jobNotice.title}</strong>.
+            Deskripsi lowongan tidak dibawa feed, jadi Job Match belum bisa
+            menghitung skor — buka lowongan aslinya, salin deskripsinya, lalu
+            tempel di Job Match. Ayo Kerja tidak mengarang deskripsi.
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="primary" size="sm" onClick={openJobMatch}>
@@ -137,7 +185,12 @@ export function EditorShell({ id, jobNotice }: { id: string; jobNotice?: { title
                 Lihat lowongan
               </a>
             </Button>
-            <Button variant="ghost" size="sm" onClick={() => setNoticeDismissed(true)} aria-label="Tutup pemberitahuan">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setNoticeDismissed(true)}
+              aria-label="Tutup pemberitahuan"
+            >
               <X aria-hidden="true" />
             </Button>
           </div>
@@ -145,7 +198,10 @@ export function EditorShell({ id, jobNotice }: { id: string; jobNotice?: { title
       )}
 
       <div className="flex min-h-0 flex-1">
-        <nav aria-label="Bagian CV" className="hidden w-60 shrink-0 overflow-y-auto border-r border-border p-3 lg:block">
+        <nav
+          aria-label="Bagian CV"
+          className="hidden w-60 shrink-0 overflow-y-auto border-r border-border p-3 lg:block"
+        >
           {(['cv', 'tools'] as const).map((group) => (
             <div key={group} className="mb-4">
               <p className="px-3 pb-2 pt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -163,9 +219,14 @@ export function EditorShell({ id, jobNotice }: { id: string; jobNotice?: { title
                         onClick={() => goTo(index)}
                         trailing={
                           complete ? (
-                            <Check className="size-4 text-success" aria-label="lengkap" />
+                            <Check
+                              className="size-4 text-success"
+                              aria-label="lengkap"
+                            />
                           ) : item.optional ? (
-                            <span className="text-[10px] text-muted-foreground">opsional</span>
+                            <span className="text-[10px] text-muted-foreground">
+                              opsional
+                            </span>
                           ) : null
                         }
                       >
@@ -176,7 +237,15 @@ export function EditorShell({ id, jobNotice }: { id: string; jobNotice?: { title
                 })}
                 {group === 'tools' && (
                   <li>
-                    <NavItem icon={<Gauge />} onClick={openAnalysis} trailing={<span className="text-xs font-semibold text-foreground">{analysis.overall}</span>}>
+                    <NavItem
+                      icon={<Gauge />}
+                      onClick={openAnalysis}
+                      trailing={
+                        <span className="text-xs font-semibold text-foreground">
+                          {analysis.overall}
+                        </span>
+                      }
+                    >
                       Analisis ATS
                     </NavItem>
                   </li>
@@ -188,14 +257,21 @@ export function EditorShell({ id, jobNotice }: { id: string; jobNotice?: { title
 
         <main
           id="editor-form"
-          className={cn('min-w-0 flex-1 overflow-y-auto', mobileView === 'preview' && 'hidden lg:block')}
+          className={cn(
+            'min-w-0 flex-1 overflow-y-auto',
+            mobileView === 'preview' && 'hidden lg:block',
+          )}
         >
           <div className="mx-auto max-w-2xl p-4 sm:p-6">
             <div className="mb-5 lg:hidden">
               <label htmlFor="section-picker" className="sr-only">
                 Pilih bagian
               </label>
-              <Select id="section-picker" value={sectionIndex} onChange={(e) => goTo(Number(e.target.value))}>
+              <Select
+                id="section-picker"
+                value={sectionIndex}
+                onChange={(e) => goTo(Number(e.target.value))}
+              >
                 {EDITOR_SECTIONS.map((item, index) => (
                   <option key={item.id} value={index}>
                     {index + 1}. {item.label}
@@ -205,7 +281,16 @@ export function EditorShell({ id, jobNotice }: { id: string; jobNotice?: { title
             </div>
 
             {ready ? (
-              <Section cv={cv} update={update} />
+              <Section
+                cv={cv}
+                update={update}
+                onGoToSection={(sectionId) => {
+                  const index = EDITOR_SECTIONS.findIndex(
+                    (s) => s.id === sectionId,
+                  );
+                  if (index >= 0) goTo(index);
+                }}
+              />
             ) : (
               <div className="space-y-4" role="status">
                 <span className="sr-only">Memuat CV…</span>
@@ -216,17 +301,28 @@ export function EditorShell({ id, jobNotice }: { id: string; jobNotice?: { title
             )}
 
             <div className="mt-8 flex justify-between gap-3 border-t border-border pt-5">
-              <Button variant="outline" disabled={sectionIndex === 0} onClick={() => goTo(sectionIndex - 1)}>
+              <Button
+                variant="outline"
+                disabled={sectionIndex === 0}
+                onClick={() => goTo(sectionIndex - 1)}
+              >
                 <ArrowLeft aria-hidden="true" />
                 Sebelumnya
               </Button>
               {sectionIndex < EDITOR_SECTIONS.length - 1 ? (
-                <Button variant="primary" onClick={() => goTo(sectionIndex + 1)}>
+                <Button
+                  variant="primary"
+                  onClick={() => goTo(sectionIndex + 1)}
+                >
                   Selanjutnya
                   <ArrowRight aria-hidden="true" />
                 </Button>
               ) : (
-                <Button variant="primary" className="lg:hidden" onClick={() => setMobileView('preview')}>
+                <Button
+                  variant="primary"
+                  className="lg:hidden"
+                  onClick={() => setMobileView('preview')}
+                >
                   Lihat pratinjau
                 </Button>
               )}
@@ -238,7 +334,7 @@ export function EditorShell({ id, jobNotice }: { id: string; jobNotice?: { title
           aria-label="Pratinjau CV"
           className={cn(
             'w-full shrink-0 border-l border-border bg-surface/40 lg:block lg:w-[440px] xl:w-[520px]',
-            mobileView === 'form' && 'hidden'
+            mobileView === 'form' && 'hidden',
           )}
         >
           {ready && (

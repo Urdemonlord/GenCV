@@ -6,16 +6,16 @@ import {
   HUNTER_FEED_URL,
   parseHunterJobs,
   type HunterJob,
-  type HunterParseResult,
 } from '@/lib/cv/hunter';
-import type { JobFeed } from './job-list-types';
+import type { InitialFeed, JobFeed } from './job-list-types';
 
 /**
  * Feed lowongan: otomatis dari hunter harian, impor manual sebagai
- * fallback terakhir. Server sudah memuatnya (initialFeed); browser hanya
- * mengambil sendiri bila server gagal.
+ * fallback terakhir. Server hanya mengirim 24 pertama (initialFeed) supaya
+ * HTML awal ringan; browser mengambil feed lengkap di latar dan mengganti
+ * daftarnya. Bila pengambilan latar gagal, potongan server tetap tampil.
  */
-export function useJobFeed(initialFeed: HunterParseResult | null): JobFeed {
+export function useJobFeed(initialFeed: InitialFeed | null): JobFeed {
   const { toast } = useToast();
   const fileInput = useRef<HTMLInputElement>(null);
   const [jobs, setJobs] = useState<HunterJob[] | null>(
@@ -28,6 +28,7 @@ export function useJobFeed(initialFeed: HunterParseResult | null): JobFeed {
   const [feedSource, setFeedSource] = useState<'otomatis' | 'manual'>(
     'otomatis',
   );
+  const [complete, setComplete] = useState(false);
 
   const loadFeed = () => {
     setFeedState('loading');
@@ -43,13 +44,39 @@ export function useJobFeed(initialFeed: HunterParseResult | null): JobFeed {
         setSkipped(dropped);
         setFeedSource('otomatis');
         setFeedState('loaded');
+        setComplete(true);
       })
       .catch(() => setFeedState('failed'));
   };
 
-  // Sekali saat mount: initialFeed tidak berubah selama halaman terbuka.
+  // Sekali saat mount: lengkapi potongan server dengan feed penuh di latar.
+  // Tanpa initialFeed ini jadi pemuatan utama; dengan initialFeed kegagalan
+  // tidak mengosongkan halaman, potongan server tetap bisa dibaca.
   useEffect(() => {
-    if (!initialFeed) loadFeed();
+    if (!initialFeed) {
+      loadFeed();
+      return;
+    }
+    let cancelled = false;
+    fetch(HUNTER_FEED_URL, { cache: 'no-store' })
+      .then((response) => {
+        if (!response.ok) throw new Error();
+        return response.json();
+      })
+      .then((parsed: unknown) => {
+        if (cancelled) return;
+        const { jobs: feedJobs, skipped: dropped } = parseHunterJobs(parsed);
+        if (feedJobs.length === 0) return;
+        setJobs(feedJobs);
+        setSkipped(dropped);
+        setComplete(true);
+      })
+      .catch(() => {
+        // Diam: 24 lowongan server tetap tampil, jumlah dari server tetap benar.
+      });
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -66,6 +93,7 @@ export function useJobFeed(initialFeed: HunterParseResult | null): JobFeed {
         setSkipped(dropped);
         setFeedSource('manual');
         setFeedState('loaded');
+        setComplete(true);
       } catch {
         toast({
           variant: 'destructive',
@@ -83,6 +111,13 @@ export function useJobFeed(initialFeed: HunterParseResult | null): JobFeed {
     skipped,
     feedState,
     feedSource,
+    complete,
+    serverCounts: initialFeed
+      ? {
+          tabCounts: initialFeed.tabCounts,
+          sourceCounts: initialFeed.sourceCounts,
+        }
+      : null,
     loadFeed,
     importFile,
     fileInput,
