@@ -71,7 +71,7 @@ function SyncState({ docId, now }: { docId: string; now: number }) {
       </span>
     );
   }
-  const last = readLastSync();
+  const last = readLastSync(localStorage, session.user.id);
   return (
     <span className="inline-flex items-center gap-1">
       <Cloud className="size-3.5 shrink-0" aria-hidden="true" />

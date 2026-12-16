@@ -28,7 +28,11 @@ export function EditorEntry({
 }) {
   const router = useRouter();
   const done = useRef(false);
-  const { data: session, isPending: sessionPending, error: sessionError } = authClient.useSession();
+  const {
+    data: session,
+    isPending: sessionPending,
+    error: sessionError,
+  } = authClient.useSession();
 
   useEffect(() => {
     // Strict mode runs effects twice in development; create at most one CV.
@@ -54,7 +58,7 @@ export function EditorEntry({
         // Langsung sinkronkan ke akun; gagal sinkron tidak membatalkan pembuatan.
         if (syncConfigured && session) {
           try {
-            await runSyncRound();
+            await runSyncRound(fetch, session.user.id);
           } catch {
             // Best-effort, panel dashboard bisa mencoba lagi.
           }
@@ -62,7 +66,15 @@ export function EditorEntry({
       }
       router.replace(`/editor?id=${encodeURIComponent(id)}`);
     })();
-  }, [createNew, router, template, syncConfigured, session, sessionPending, sessionError]);
+  }, [
+    createNew,
+    router,
+    template,
+    syncConfigured,
+    session,
+    sessionPending,
+    sessionError,
+  ]);
 
   return <EditorSkeleton />;
 }

@@ -29,6 +29,7 @@ export function useJobFeed(initialFeed: InitialFeed | null): JobFeed {
     'otomatis',
   );
   const [complete, setComplete] = useState(false);
+  const [backgroundFailed, setBackgroundFailed] = useState(false);
 
   const loadFeed = () => {
     setFeedState('loading');
@@ -45,38 +46,39 @@ export function useJobFeed(initialFeed: InitialFeed | null): JobFeed {
         setFeedSource('otomatis');
         setFeedState('loaded');
         setComplete(true);
+        setBackgroundFailed(false);
       })
       .catch(() => setFeedState('failed'));
   };
 
-  // Sekali saat mount: lengkapi potongan server dengan feed penuh di latar.
-  // Tanpa initialFeed ini jadi pemuatan utama; dengan initialFeed kegagalan
-  // tidak mengosongkan halaman, potongan server tetap bisa dibaca.
-  useEffect(() => {
-    if (!initialFeed) {
-      loadFeed();
-      return;
-    }
-    let cancelled = false;
+  /**
+   * Ambil feed lengkap di latar untuk melengkapi potongan server.
+   * Gagal/kosong bukan keadaan diam: backgroundFailed menyala supaya teks
+   * "memuat" berhenti, pencarian yang terbatas diakui, dan ada tombol
+   * coba lagi. Jumlah tab/sumber server tetap dipakai selama belum lengkap.
+   */
+  const fetchBackground = () => {
+    setBackgroundFailed(false);
     fetch(HUNTER_FEED_URL, { cache: 'no-store' })
       .then((response) => {
         if (!response.ok) throw new Error();
         return response.json();
       })
       .then((parsed: unknown) => {
-        if (cancelled) return;
         const { jobs: feedJobs, skipped: dropped } = parseHunterJobs(parsed);
-        if (feedJobs.length === 0) return;
+        if (feedJobs.length === 0) throw new Error();
         setJobs(feedJobs);
         setSkipped(dropped);
         setComplete(true);
       })
-      .catch(() => {
-        // Diam: 24 lowongan server tetap tampil, jumlah dari server tetap benar.
-      });
-    return () => {
-      cancelled = true;
-    };
+      .catch(() => setBackgroundFailed(true));
+  };
+
+  // Sekali saat mount: tanpa initialFeed pemuatan utama, dengan initialFeed
+  // pelengkapan di latar.
+  useEffect(() => {
+    if (!initialFeed) loadFeed();
+    else fetchBackground();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -94,6 +96,7 @@ export function useJobFeed(initialFeed: InitialFeed | null): JobFeed {
         setFeedSource('manual');
         setFeedState('loaded');
         setComplete(true);
+        setBackgroundFailed(false);
       } catch {
         toast({
           variant: 'destructive',
@@ -112,6 +115,8 @@ export function useJobFeed(initialFeed: InitialFeed | null): JobFeed {
     feedState,
     feedSource,
     complete,
+    backgroundFailed,
+    retryBackground: fetchBackground,
     serverCounts: initialFeed
       ? {
           tabCounts: initialFeed.tabCounts,

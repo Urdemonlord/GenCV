@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, CloudOff, Loader2, RefreshCw } from 'lucide-react';
 import { Button, Panel } from '@/components/ds';
@@ -48,9 +48,12 @@ function SyncControls() {
   const { toast } = useToast();
   const { data: session, isPending, error } = authClient.useSession();
   const [running, setRunning] = useState(false);
-  const [lastSync, setLastSync] = useState<LastSync | null>(() =>
-    typeof window === 'undefined' ? null : readLastSync(),
-  );
+  const [lastSync, setLastSync] = useState<LastSync | null>(null);
+  // Catatan terakhir milik akun yang sedang masuk, dibaca setelah sesi tahu
+  // siapa usernya. Akun lain di browser yang sama tidak ikut terbaca.
+  useEffect(() => {
+    if (session) setLastSync(readLastSync(localStorage, session.user.id));
+  }, [session]);
   /** The last failure, kept so the recovery button survives the toast closing. */
   const [failure, setFailure] = useState<Extract<
     SyncResult,
@@ -61,7 +64,7 @@ function SyncControls() {
     setRunning(true);
     setFailure(null);
     try {
-      const result = await runSyncRound();
+      const result = await runSyncRound(fetch, session?.user.id);
       if (result.ok) {
         toast({
           title: 'Sinkronisasi selesai',
@@ -86,7 +89,7 @@ function SyncControls() {
       });
     } finally {
       setRunning(false);
-      setLastSync(readLastSync());
+      setLastSync(readLastSync(localStorage, session?.user.id));
     }
   };
 
