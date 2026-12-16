@@ -30,8 +30,15 @@ export function useJobFeed(initialFeed: InitialFeed | null): JobFeed {
   );
   const [complete, setComplete] = useState(false);
   const [backgroundFailed, setBackgroundFailed] = useState(false);
+  /**
+   * Penjaga urutan: tiap pemuatan baru (latar, manual, impor file) menaikkan
+   * generasi. Hasil fetch lama yang datang belakangan tidak boleh menimpa
+   * daftar yang lebih baru, misalnya impor manual user.
+   */
+  const generation = useRef(0);
 
   const loadFeed = () => {
+    const gen = ++generation.current;
     setFeedState('loading');
     fetch(HUNTER_FEED_URL, { cache: 'no-store' })
       .then((response) => {
@@ -39,6 +46,7 @@ export function useJobFeed(initialFeed: InitialFeed | null): JobFeed {
         return response.json();
       })
       .then((parsed: unknown) => {
+        if (gen !== generation.current) return;
         const { jobs: feedJobs, skipped: dropped } = parseHunterJobs(parsed);
         if (feedJobs.length === 0) throw new Error();
         setJobs(feedJobs);
@@ -48,7 +56,9 @@ export function useJobFeed(initialFeed: InitialFeed | null): JobFeed {
         setComplete(true);
         setBackgroundFailed(false);
       })
-      .catch(() => setFeedState('failed'));
+      .catch(() => {
+        if (gen === generation.current) setFeedState('failed');
+      });
   };
 
   /**
@@ -58,6 +68,7 @@ export function useJobFeed(initialFeed: InitialFeed | null): JobFeed {
    * coba lagi. Jumlah tab/sumber server tetap dipakai selama belum lengkap.
    */
   const fetchBackground = () => {
+    const gen = ++generation.current;
     setBackgroundFailed(false);
     fetch(HUNTER_FEED_URL, { cache: 'no-store' })
       .then((response) => {
@@ -65,13 +76,16 @@ export function useJobFeed(initialFeed: InitialFeed | null): JobFeed {
         return response.json();
       })
       .then((parsed: unknown) => {
+        if (gen !== generation.current) return;
         const { jobs: feedJobs, skipped: dropped } = parseHunterJobs(parsed);
         if (feedJobs.length === 0) throw new Error();
         setJobs(feedJobs);
         setSkipped(dropped);
         setComplete(true);
       })
-      .catch(() => setBackgroundFailed(true));
+      .catch(() => {
+        if (gen === generation.current) setBackgroundFailed(true);
+      });
   };
 
   // Sekali saat mount: tanpa initialFeed pemuatan utama, dengan initialFeed
@@ -91,6 +105,9 @@ export function useJobFeed(initialFeed: InitialFeed | null): JobFeed {
           JSON.parse(String(reader.result ?? '')),
         );
         if (parsed.length === 0) throw new Error();
+        // Impor manual adalah pemuatan terbaru: fetch latar yang masih
+        // berjalan tidak boleh menimpanya saat selesai.
+        generation.current += 1;
         setJobs(parsed);
         setSkipped(dropped);
         setFeedSource('manual');
