@@ -188,7 +188,10 @@ export function AuthForm({
               : 'Belum punya akun? Buat akun'}
           </button>
           {!isSignUp && (
-            <Link href="/lupa-password" className="text-primary hover:underline">
+            <Link
+              href="/lupa-password"
+              className="text-primary hover:underline"
+            >
               Lupa password?
             </Link>
           )}

@@ -26,9 +26,12 @@ export default function LupaPasswordPage() {
         ) : (
           <div className="mx-auto w-full max-w-md px-4 py-10 sm:py-14">
             <div className="card-sticker p-6 sm:p-8">
-              <h1 className="font-display text-3xl font-black tracking-[-0.02em]">Belum tersedia</h1>
+              <h1 className="font-display text-3xl font-black tracking-[-0.02em]">
+                Belum tersedia
+              </h1>
               <p className="mt-2 text-sm text-muted-foreground">
-                Sinkronisasi cloud belum diaktifkan di server ini, jadi belum ada akun yang bisa diatur ulang.
+                Sinkronisasi cloud belum diaktifkan di server ini, jadi belum
+                ada akun yang bisa diatur ulang.
               </p>
             </div>
           </div>

@@ -22,8 +22,12 @@ export const RESET_PASSWORD_TEMPLATE_ID = 'auth.recovery';
 
 const SEND_TIMEOUT_MS = 10_000;
 
-export function isEmailConfigured(env: Record<string, string | undefined> = process.env): boolean {
-  return Boolean(env[IRIS_EMAIL_API_URL_ENV]?.trim() && env[IRIS_EMAIL_API_KEY_ENV]?.trim());
+export function isEmailConfigured(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  return Boolean(
+    env[IRIS_EMAIL_API_URL_ENV]?.trim() && env[IRIS_EMAIL_API_KEY_ENV]?.trim(),
+  );
 }
 
 export interface SendResetPasswordEmailInput {
@@ -47,7 +51,9 @@ export async function sendResetPasswordEmail(
   const base = env[IRIS_EMAIL_API_URL_ENV]?.trim().replace(/\/+$/, '');
   const apiKey = env[IRIS_EMAIL_API_KEY_ENV]?.trim();
   if (!base || !apiKey) {
-    console.error('Email reset password dilewati: IRIS_EMAIL_API_URL/IRIS_EMAIL_API_KEY belum diatur.');
+    console.error(
+      'Email reset password dilewati: IRIS_EMAIL_API_URL/IRIS_EMAIL_API_KEY belum diatur.',
+    );
     return false;
   }
 
@@ -68,7 +74,9 @@ export async function sendResetPasswordEmail(
       signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
     if (!response.ok) {
-      console.error(`Email reset password gagal: IRIS menjawab ${response.status}.`);
+      console.error(
+        `Email reset password gagal: IRIS menjawab ${response.status}.`,
+      );
       return false;
     }
     return true;

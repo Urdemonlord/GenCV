@@ -4,7 +4,12 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { nextCookies } from 'better-auth/next-js';
 import { getDb } from './db';
 import { account, session, user, verification } from './schema';
-import { AUTH_SECRET_ENV, authBaseUrl, isSyncConfigured, trustedOrigins } from './config';
+import {
+  AUTH_SECRET_ENV,
+  authBaseUrl,
+  isSyncConfigured,
+  trustedOrigins,
+} from './config';
 import { sendResetPasswordEmail } from './email';
 
 /**
@@ -70,6 +75,7 @@ const globalForAuth = globalThis as unknown as { gencvAuth?: Auth | null };
 /** Returns the auth instance, or `null` when sync is unconfigured. */
 export function getAuth(): Auth | null {
   if (!isSyncConfigured()) return null;
-  if (globalForAuth.gencvAuth === undefined) globalForAuth.gencvAuth = buildAuth();
+  if (globalForAuth.gencvAuth === undefined)
+    globalForAuth.gencvAuth = buildAuth();
   return globalForAuth.gencvAuth;
 }

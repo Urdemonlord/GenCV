@@ -38,14 +38,19 @@ export function AturUlangPasswordForm({ token }: { token: string | null }) {
     setBusy(true);
     setError(null);
     try {
-      const result = await authClient.resetPassword({ newPassword: password, token });
+      const result = await authClient.resetPassword({
+        newPassword: password,
+        token,
+      });
       if (result.error) {
         setError(resetPasswordErrorMessage(result.error));
         return;
       }
       setDone(true);
     } catch {
-      setError('Tidak bisa menghubungi server. Periksa koneksi lalu coba lagi.');
+      setError(
+        'Tidak bisa menghubungi server. Periksa koneksi lalu coba lagi.',
+      );
     } finally {
       setBusy(false);
     }
@@ -55,26 +60,41 @@ export function AturUlangPasswordForm({ token }: { token: string | null }) {
     <div className="mx-auto w-full max-w-md px-4 py-10 sm:py-14">
       <div className="card-sticker p-6 sm:p-8">
         <p className="flex items-center gap-2.5 text-[13px] font-black uppercase tracking-[0.045em] text-primary">
-          <span aria-hidden="true" className="inline-block size-2.5 rounded-[3px] bg-primary" />
+          <span
+            aria-hidden="true"
+            className="inline-block size-2.5 rounded-[3px] bg-primary"
+          />
           Akun
         </p>
-        <h1 className="mt-4 font-display text-3xl font-black tracking-[-0.02em]">Password baru</h1>
+        <h1 className="mt-4 font-display text-3xl font-black tracking-[-0.02em]">
+          Password baru
+        </h1>
 
         {!token ? (
           <>
-            <p role="alert" className="mt-4 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+            <p
+              role="alert"
+              className="mt-4 rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive"
+            >
               Tautan sudah kedaluwarsa atau sudah dipakai. Minta tautan baru.
             </p>
             <p className="mt-6 text-sm">
-              <Link href="/lupa-password" className="text-primary hover:underline">
+              <Link
+                href="/lupa-password"
+                className="text-primary hover:underline"
+              >
                 Minta tautan baru
               </Link>
             </p>
           </>
         ) : done ? (
           <>
-            <p role="status" className="mt-4 rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm">
-              Password sudah diganti. Semua sesi lama dikeluarkan. Masuk lagi dengan password baru.
+            <p
+              role="status"
+              className="mt-4 rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm"
+            >
+              Password sudah diganti. Semua sesi lama dikeluarkan. Masuk lagi
+              dengan password baru.
             </p>
             <p className="mt-6 text-sm">
               <Link href="/masuk" className="text-primary hover:underline">
@@ -85,7 +105,8 @@ export function AturUlangPasswordForm({ token }: { token: string | null }) {
         ) : (
           <>
             <p className="mt-2 text-sm text-muted-foreground">
-              Buat password baru untuk akunmu. Setelah diganti, semua perangkat harus masuk lagi.
+              Buat password baru untuk akunmu. Setelah diganti, semua perangkat
+              harus masuk lagi.
             </p>
             <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
               <Field label="Password baru" hint="Minimal 8 karakter.">
@@ -124,8 +145,15 @@ export function AturUlangPasswordForm({ token }: { token: string | null }) {
                 </p>
               )}
 
-              <Button type="submit" variant="primary" className="w-full" disabled={busy}>
-                {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
+              <Button
+                type="submit"
+                variant="primary"
+                className="w-full"
+                disabled={busy}
+              >
+                {busy && (
+                  <Loader2 className="animate-spin" aria-hidden="true" />
+                )}
                 {busy ? 'Menyimpan…' : 'Simpan password baru'}
               </Button>
             </form>

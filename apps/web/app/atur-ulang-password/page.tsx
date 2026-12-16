@@ -15,9 +15,14 @@ export const dynamic = 'force-dynamic';
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 
-const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+const first = (value: string | string[] | undefined) =>
+  Array.isArray(value) ? value[0] : value;
 
-export default async function AturUlangPasswordPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function AturUlangPasswordPage({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
   const params = await searchParams;
   // Better Auth mengarahkan ke sini dengan ?token= kalau sah, ?error=INVALID_TOKEN kalau tidak.
   const token = first(params.error) ? null : (first(params.token) ?? null);
