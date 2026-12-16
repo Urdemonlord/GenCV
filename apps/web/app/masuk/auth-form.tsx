@@ -173,7 +173,7 @@ export function AuthForm({
           </Button>
         </form>
 
-        <div className="mt-6 text-sm">
+        <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">
           <button
             type="button"
             className="text-primary hover:underline"
@@ -187,6 +187,14 @@ export function AuthForm({
               ? 'Sudah punya akun? Masuk'
               : 'Belum punya akun? Buat akun'}
           </button>
+          {!isSignUp && (
+            <Link
+              href="/lupa-password"
+              className="text-primary hover:underline"
+            >
+              Lupa password?
+            </Link>
+          )}
         </div>
 
         <p className="mt-6 text-sm text-muted-foreground">

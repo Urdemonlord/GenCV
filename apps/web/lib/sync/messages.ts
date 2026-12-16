@@ -23,23 +23,35 @@ export type AuthMode = 'masuk' | 'daftar';
  * deliberately generic rather than technical — a raw English stack message is worse than
  * "Coba lagi".
  */
-export function authErrorMessage(error: AuthErrorLike | null | undefined, mode: AuthMode): string {
+export function authErrorMessage(
+  error: AuthErrorLike | null | undefined,
+  mode: AuthMode,
+): string {
   if (!error) return 'Terjadi kesalahan. Coba lagi.';
 
-  if (error.status === 503) return 'Sinkronisasi cloud belum diaktifkan di server ini.';
+  if (error.status === 503)
+    return 'Sinkronisasi cloud belum diaktifkan di server ini.';
 
   const text = (error.message ?? '').toLowerCase();
 
   if (text.includes('already exists') || text.includes('already registered')) {
     return 'Email ini sudah terdaftar. Coba masuk.';
   }
-  if (text.includes('password') && (text.includes('short') || text.includes('at least'))) {
+  if (
+    text.includes('password') &&
+    (text.includes('short') || text.includes('at least'))
+  ) {
     return 'Password minimal 8 karakter.';
   }
   // Before the email-format check, deliberately: "invalid email or password" *contains* "invalid
   // email", so the other order would tell every failed sign-in that their address is malformed.
-  if (text.includes('invalid email or password') || text.includes('invalid credentials')) {
-    return mode === 'masuk' ? 'Email atau password salah.' : 'Email dan password tidak bisa dipakai.';
+  if (
+    text.includes('invalid email or password') ||
+    text.includes('invalid credentials')
+  ) {
+    return mode === 'masuk'
+      ? 'Email atau password salah.'
+      : 'Email dan password tidak bisa dipakai.';
   }
   if (text.includes('invalid email') || text.includes('email is not valid')) {
     return 'Format email tidak sah.';
@@ -48,8 +60,44 @@ export function authErrorMessage(error: AuthErrorLike | null | undefined, mode: 
   return 'Terjadi kesalahan. Coba lagi.';
 }
 
+/**
+ * The one answer a reset request always gives, registered email or not.
+ *
+ * Anything more specific would let anyone probe which emails have accounts.
+ */
+export const RESET_REQUEST_SENT_MESSAGE =
+  'Kalau email itu terdaftar, tautan atur ulang password sudah dikirim. Periksa kotak masuk dan folder spam. Tautan berlaku 1 jam.';
+
+/** Indonesian label for a failed password reset (expired or reused link, weak password). */
+export function resetPasswordErrorMessage(
+  error: AuthErrorLike | null | undefined,
+): string {
+  if (!error) return 'Terjadi kesalahan. Coba lagi.';
+  if (error.status === 503)
+    return 'Sinkronisasi cloud belum diaktifkan di server ini.';
+  if (error.status === 429)
+    return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
+
+  const text = (error.message ?? '').toLowerCase();
+  if (
+    text.includes('invalid token') ||
+    (text.includes('token') &&
+      (text.includes('expired') || text.includes('invalid')))
+  ) {
+    return 'Tautan sudah kedaluwarsa atau sudah dipakai. Minta tautan baru.';
+  }
+  if (
+    text.includes('password') &&
+    (text.includes('short') || text.includes('at least'))
+  ) {
+    return 'Password minimal 8 karakter.';
+  }
+  return 'Terjadi kesalahan. Coba lagi.';
+}
+
 /** What the sync panel says about the most recent round. */
-export type SyncReason = 'offline' | 'unauthenticated' | 'error' | 'local-data-unreadable';
+export type SyncReason =
+  'offline' | 'unauthenticated' | 'error' | 'local-data-unreadable';
 
 /**
  * A short label for a finished round.
