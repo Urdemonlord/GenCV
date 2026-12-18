@@ -234,6 +234,10 @@ export const subscribers = pgTable(
     email: text('email').notNull().unique(),
     status: text('status').notNull().default('pending'),
     confirmTokenHash: text('confirm_token_hash'),
+    /** Confirm link expiry, 48 hours after issue. Null on old rows means dead. */
+    confirmTokenExpiresAt: timestamp('confirm_token_expires_at', {
+      withTimezone: true,
+    }),
     unsubscribeTokenHash: text('unsubscribe_token_hash'),
     /** ISO week key (YYYY-Www) of the last digest sent, so a rerun never double-sends. */
     lastDigestWeek: text('last_digest_week'),

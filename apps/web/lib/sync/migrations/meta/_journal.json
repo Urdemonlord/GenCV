@@ -43,6 +43,13 @@
       "when": 1797600000000,
       "tag": "0005_subscriber_confirm_cooldown",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797601000000,
+      "tag": "0006_subscriber_confirm_expiry",
+      "breakpoints": true
     }
   ]
 }
