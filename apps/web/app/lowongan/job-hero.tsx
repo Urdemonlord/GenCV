@@ -58,14 +58,14 @@ export function JobHero({
               {variant === 'remote' ? (
                 <Link
                   href="/lowongan"
-                  className="underline-offset-4 hover:underline"
+                  className="inline-flex min-h-6 items-center underline-offset-4 hover:underline"
                 >
                   ← Lihat semua lowongan
                 </Link>
               ) : (
                 <Link
                   href="/lowongan/remote"
-                  className="underline-offset-4 hover:underline"
+                  className="inline-flex min-h-6 items-center underline-offset-4 hover:underline"
                 >
                   Lihat lowongan remote →
                 </Link>

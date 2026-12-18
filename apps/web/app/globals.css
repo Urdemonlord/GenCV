@@ -110,13 +110,13 @@
   --secondary: 223 100% 96%;
   --secondary-foreground: 223 83% 16%;
   --muted: 221 49% 90%;
-  --muted-foreground: 221 18% 45%;
+  --muted-foreground: 221 18% 41%;
   /* shadcn "accent" is the hover/selected background, not the brand yellow */
   --accent: 223 100% 96%;
   --accent-foreground: 223 83% 16%;
 
-  --success: 149 71% 30%;
-  --warning: 33 100% 33%;
+  --success: 149 71% 28%;
+  --warning: 33 100% 27%;
   --destructive: 352 67% 42%;
   --destructive-foreground: 0 0% 100%;
 

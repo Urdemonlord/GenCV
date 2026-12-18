@@ -60,7 +60,7 @@ export function JobTabs({
           onChange={(e) =>
             filters.setSort(e.target.value as JobFilters['sort'])
           }
-          className="bg-transparent outline-none [&>option]:bg-white [&>option]:text-foreground"
+          className="min-h-6 bg-transparent outline-none [&>option]:bg-white [&>option]:text-foreground"
         >
           <option value="relevant">Paling relevan</option>
           <option value="newest">Terbaru</option>

@@ -167,7 +167,7 @@ export function SiteFooter() {
           </p>
           <p>
             Kontak:{' '}
-            <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-white">
+            <a href={`mailto:${CONTACT_EMAIL}`} className="inline-flex min-h-6 items-center hover:text-white">
               {CONTACT_EMAIL}
             </a>
           </p>
@@ -176,7 +176,7 @@ export function SiteFooter() {
           <ul className="flex flex-wrap gap-x-4 gap-y-2">
             {FOOTER_LINKS.map((link) => (
               <li key={link.href}>
-                <Link href={link.href} className="hover:text-white">
+                <Link href={link.href} className="inline-flex min-h-6 items-center hover:text-white">
                   {link.label}
                 </Link>
               </li>
