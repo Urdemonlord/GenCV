@@ -4,6 +4,7 @@ import { Archivo, Plus_Jakarta_Sans } from 'next/font/google';
 import { BRAND } from '@/lib/brand';
 import { FEED_ALTERNATES, SITE_DESCRIPTION, SITE_URL } from '@/lib/seo';
 import { Analytics } from './components/analytics';
+import { ViewBeacon } from './components/view-beacon';
 import { Toaster } from './components/ui/toaster';
 
 // Self-hosted at build time by next/font (no runtime request to Google).
@@ -32,11 +33,26 @@ export const metadata: Metadata = {
   title: { default: title, template: '%s · Ayo Kerja' },
   description,
   applicationName: 'Ayo Kerja',
-  keywords: ['CV ATS', 'buat CV', 'CV generator', 'resume builder', 'contoh CV', 'Job Match', 'CV bahasa Inggris'],
+  keywords: [
+    'CV ATS',
+    'buat CV',
+    'CV generator',
+    'resume builder',
+    'contoh CV',
+    'Job Match',
+    'CV bahasa Inggris',
+  ],
   // Lets feed readers and browsers discover the feed. Pages that set `canonical` must spread
   // FEED_ALTERNATES too, because Next.js replaces the object rather than merging it.
   alternates: { ...FEED_ALTERNATES },
-  openGraph: { title, description, type: 'website', url: '/', locale: 'id_ID', siteName: 'Ayo Kerja' },
+  openGraph: {
+    title,
+    description,
+    type: 'website',
+    url: '/',
+    locale: 'id_ID',
+    siteName: 'Ayo Kerja',
+  },
   twitter: { card: 'summary_large_image', title, description },
 };
 
@@ -57,6 +73,7 @@ export default function RootLayout({
         {children}
         <Toaster />
         <Analytics />
+        <ViewBeacon />
       </body>
     </html>
   );
