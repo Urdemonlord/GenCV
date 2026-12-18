@@ -18,7 +18,8 @@
 @theme {
   /* --font-jakarta and --font-archivo are injected by next/font on <html>. */
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-archivo), 'Arial Black', ui-sans-serif, system-ui, sans-serif;
+  --font-display:
+    var(--font-archivo), 'Arial Black', ui-sans-serif, system-ui, sans-serif;
 
   --color-surface: hsl(var(--surface));
   --color-surface-raised: hsl(var(--surface-raised));
@@ -110,13 +111,13 @@
   --secondary: 223 100% 96%;
   --secondary-foreground: 223 83% 16%;
   --muted: 221 49% 90%;
-  --muted-foreground: 221 18% 45%;
+  --muted-foreground: 221 18% 41%;
   /* shadcn "accent" is the hover/selected background, not the brand yellow */
   --accent: 223 100% 96%;
   --accent-foreground: 223 83% 16%;
 
-  --success: 149 71% 30%;
-  --warning: 33 100% 33%;
+  --success: 149 71% 28%;
+  --warning: 33 100% 27%;
   --destructive: 352 67% 42%;
   --destructive-foreground: 0 0% 100%;
 
@@ -132,7 +133,9 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
-    font-feature-settings: "rlig" 1, "calt" 1;
+    font-feature-settings:
+      'rlig' 1,
+      'calt' 1;
   }
   :focus-visible {
     @apply outline-hidden ring-2 ring-ring ring-offset-2 ring-offset-background;
@@ -142,7 +145,11 @@
 @layer components {
   /* Gradien merek Ayo Kerja: biru → kuning, hanya untuk progress bar. */
   .bg-gradient-brand {
-    background-image: linear-gradient(to right, hsl(var(--primary)), hsl(var(--brand-accent)));
+    background-image: linear-gradient(
+      to right,
+      hsl(var(--primary)),
+      hsl(var(--brand-accent))
+    );
   }
 }
 
@@ -183,7 +190,11 @@
 }
 
 @utility fade-x {
-  -webkit-mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
+  -webkit-mask-image: linear-gradient(
+    to right,
+    black calc(100% - 28px),
+    transparent
+  );
   mask-image: linear-gradient(to right, black calc(100% - 28px), transparent);
 }
 

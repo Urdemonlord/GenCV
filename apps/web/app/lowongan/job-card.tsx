@@ -219,7 +219,7 @@ export function JobCard({
             href={job.jobUrl}
             target="_blank"
             rel="noreferrer"
-            className="hover:underline"
+            className="inline-block min-h-6 py-0.5 hover:underline"
           >
             {job.title}
           </a>
