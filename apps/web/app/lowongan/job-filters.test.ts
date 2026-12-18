@@ -25,6 +25,7 @@ function job(overrides: Partial<HunterJob> = {}): HunterJob {
     companyLogo: '',
     location: 'Jakarta, Indonesia',
     datePosted: '2026-11-02',
+    lastChecked: '',
     jobType: 'Full-time',
     isRemote: false,
     jobUrl: 'https://example.com/jobs/1',

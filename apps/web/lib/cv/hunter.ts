@@ -16,6 +16,8 @@ export interface HunterJob {
   companyLogo: string;
   location: string;
   datePosted: string;
+  /** Tanggal terakhir lowongan diverifikasi masih buka (YYYY-MM-DD); '' bila belum pernah dicek. */
+  lastChecked: string;
   jobType: string;
   isRemote: boolean;
   jobUrl: string;
@@ -33,6 +35,21 @@ export interface HunterParseResult {
 const MAX_DESCRIPTION_CHARS = 50_000;
 
 const asText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+/**
+ * Tanggal cek terakhir hanya diterima dalam format YYYY-MM-DD yang valid.
+ * Nilai lain dibuang menjadi '' supaya kartu tidak pernah menampilkan
+ * kesegaran yang tidak terbukti.
+ */
+const asCheckedDate = (value: unknown): string => {
+  const text = asText(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) return '';
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return '';
+  return text;
+};
 
 /**
  * Logo hanya diterima dari URL http(s) absolut. Nilai lain (relatif,
@@ -73,6 +90,7 @@ export function parseHunterJobs(parsed: unknown): HunterParseResult {
       companyLogo: asHttpUrl(record.company_logo ?? record.companyLogo),
       location: asText(record.location),
       datePosted: asText(record.date_posted ?? record.datePosted),
+      lastChecked: asCheckedDate(record.last_checked ?? record.lastChecked),
       jobType: asText(record.job_type ?? record.jobType),
       isRemote: record.is_remote === true || record.isRemote === true,
       jobUrl,

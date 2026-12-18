@@ -54,6 +54,24 @@ describe('parseHunterJobs', () => {
     expect(jobs.map((entry) => entry.companyLogo)).toEqual(['', '', '']);
   });
 
+  it('keeps last_checked when valid, in either key spelling', () => {
+    const { jobs } = parseHunterJobs([
+      job({ last_checked: '2026-12-18' }),
+      job({ job_url: 'https://example.com/jobs/2', lastChecked: '2026-12-17' }),
+    ]);
+    expect(jobs.map((entry) => entry.lastChecked)).toEqual(['2026-12-18', '2026-12-17']);
+  });
+
+  it('drops a missing or invalid last_checked to empty, never inventing freshness', () => {
+    const { jobs } = parseHunterJobs([
+      job(),
+      job({ job_url: 'https://example.com/jobs/2', last_checked: '18/12/2026' }),
+      job({ job_url: 'https://example.com/jobs/3', last_checked: '2026-13-40' }),
+      job({ job_url: 'https://example.com/jobs/4', last_checked: 20261218 }),
+    ]);
+    expect(jobs.map((entry) => entry.lastChecked)).toEqual(['', '', '', '']);
+  });
+
   it('rejects a non-array feed without throwing', () => {
     expect(parseHunterJobs({})).toEqual({ jobs: [], skipped: 0 });
   });
