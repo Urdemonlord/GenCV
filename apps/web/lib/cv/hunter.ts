@@ -34,7 +34,8 @@ export interface HunterParseResult {
 /** A job ad is long, but a pasted-in feed file should not be unbounded. */
 const MAX_DESCRIPTION_CHARS = 50_000;
 
-const asText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+const asText = (value: unknown): string =>
+  typeof value === 'string' ? value.trim() : '';
 
 /**
  * Tanggal cek terakhir hanya diterima dalam format YYYY-MM-DD yang valid.
@@ -95,7 +96,8 @@ export function parseHunterJobs(parsed: unknown): HunterParseResult {
       isRemote: record.is_remote === true || record.isRemote === true,
       jobUrl,
       description: asText(record.description).slice(0, MAX_DESCRIPTION_CHARS),
-      flagDemoLike: record.flag_demo_like === true || record.flagDemoLike === true,
+      flagDemoLike:
+        record.flag_demo_like === true || record.flagDemoLike === true,
     });
   }
   return { jobs, skipped };
@@ -142,6 +144,14 @@ export const HUNTER_PORTALS: HunterPortal[] = [
   { name: 'BDJobs', status: 'aktif', note: 'Dicari hunter harian.' },
   { name: 'HelloWork', status: 'aktif', note: 'Dicari hunter harian.' },
   { name: 'Google Jobs', status: 'aktif', note: 'Dicari hunter harian.' },
-  { name: 'JobStreet', status: 'belum', note: 'Tidak ada API publik / board JobSpy — dikumpulkan manual lewat koleksi harian.' },
-  { name: 'Glints', status: 'belum', note: 'Tidak ada API publik / board JobSpy — dikumpulkan manual lewat koleksi harian.' },
+  {
+    name: 'JobStreet',
+    status: 'belum',
+    note: 'Tidak ada API publik / board JobSpy — dikumpulkan manual lewat koleksi harian.',
+  },
+  {
+    name: 'Glints',
+    status: 'belum',
+    note: 'Tidak ada API publik / board JobSpy — dikumpulkan manual lewat koleksi harian.',
+  },
 ];

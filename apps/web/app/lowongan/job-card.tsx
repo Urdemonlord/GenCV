@@ -2,7 +2,13 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import { BadgeCheck, BarChart3, Bookmark, Briefcase, MapPin } from 'lucide-react';
+import {
+  BadgeCheck,
+  BarChart3,
+  Bookmark,
+  Briefcase,
+  MapPin,
+} from 'lucide-react';
 import { buttonVariants } from '@/components/ds';
 import type { HunterJob } from '@/lib/cv/hunter';
 import type { KeywordMatch } from '@/lib/cv/analysis/keywords';
@@ -129,7 +135,20 @@ export function relativePosted(datePosted: string): string | null {
   return `${Math.floor(days / 7)} minggu lalu`;
 }
 
-const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const MONTHS_ID = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
 
 /**
  * Tanggal cek terakhir dalam format Indonesia pendek ("18 Des 2026").
