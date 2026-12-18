@@ -38,19 +38,47 @@ const asText = (value: unknown): string =>
   typeof value === 'string' ? value.trim() : '';
 
 /**
- * Tanggal cek terakhir hanya diterima dalam format YYYY-MM-DD yang valid.
- * Nilai lain dibuang menjadi '' supaya kartu tidak pernah menampilkan
- * kesegaran yang tidak terbukti.
+ * Tanggal cek terakhir hanya diterima dalam format YYYY-MM-DD yang benar
+ * di kalender dan tidak di masa depan (zona Asia/Jakarta). Satu validator
+ * ini dipakai parser feed dan kartu lowongan, supaya aturannya tidak
+ * bercabang. Nilai lain ditolak: kartu tidak pernah menampilkan kesegaran
+ * yang tidak terbukti.
  */
-const asCheckedDate = (value: unknown): string => {
+export function parseCheckedDate(
+  value: unknown,
+): { year: number; month: number; day: number } | null {
   const text = asText(value);
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-  if (!match) return '';
+  if (!match) return null;
+  const year = Number(match[1]);
   const month = Number(match[2]);
   const day = Number(match[3]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return '';
-  return text;
-};
+  if (month < 1 || month > 12) return null;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [
+    31,
+    leap ? 29 : 28,
+    31,
+    30,
+    31,
+    30,
+    31,
+    31,
+    30,
+    31,
+    30,
+    31,
+  ][month - 1];
+  if (day < 1 || day > daysInMonth) return null;
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+  }).format(new Date());
+  if (text > today) return null;
+  return { year, month, day };
+}
+
+const asCheckedDate = (value: unknown): string =>
+  parseCheckedDate(value) ? asText(value) : '';
 
 /**
  * Logo hanya diterima dari URL http(s) absolut. Nilai lain (relatif,

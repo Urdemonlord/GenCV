@@ -87,8 +87,23 @@ describe('parseHunterJobs', () => {
         last_checked: '2026-13-40',
       }),
       job({ job_url: 'https://example.com/jobs/4', last_checked: 20261218 }),
+      job({
+        job_url: 'https://example.com/jobs/5',
+        last_checked: '2026-02-31',
+      }),
+      job({
+        job_url: 'https://example.com/jobs/6',
+        last_checked: '2999-01-01',
+      }),
     ]);
-    expect(jobs.map((entry) => entry.lastChecked)).toEqual(['', '', '', '']);
+    expect(jobs.map((entry) => entry.lastChecked)).toEqual([
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+    ]);
   });
 
   it('rejects a non-array feed without throwing', () => {

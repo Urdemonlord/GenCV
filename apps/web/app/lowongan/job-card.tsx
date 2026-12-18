@@ -10,7 +10,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import { buttonVariants } from '@/components/ds';
-import type { HunterJob } from '@/lib/cv/hunter';
+import { parseCheckedDate, type HunterJob } from '@/lib/cv/hunter';
 import type { KeywordMatch } from '@/lib/cv/analysis/keywords';
 import { cn } from '@/lib/cn';
 import {
@@ -157,12 +157,9 @@ const MONTHS_ID = [
  * disembunyikan, kesegaran tidak pernah dikarang.
  */
 export function formatCheckedDate(lastChecked: string): string | null {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(lastChecked);
-  if (!match) return null;
-  const month = Number(match[2]);
-  const day = Number(match[3]);
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-  return `${day} ${MONTHS_ID[month - 1]} ${match[1]}`;
+  const parsed = parseCheckedDate(lastChecked);
+  if (!parsed) return null;
+  return `${parsed.day} ${MONTHS_ID[parsed.month - 1]} ${parsed.year}`;
 }
 
 // Aksi kartu: Button variant accent / brand-outline, versi ringkas.
