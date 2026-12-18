@@ -36,6 +36,7 @@ export interface Subscriber {
   email: string;
   status: SubscriberStatus;
   confirmTokenHash: string | null;
+  confirmTokenExpiresAt: Date | null;
   unsubscribeTokenHash: string | null;
   lastDigestWeek: string | null;
   lastConfirmSentAt: Date | null;
@@ -53,6 +54,16 @@ export interface SubscriberStore {
   listConfirmed(limit: number, week: string): Promise<Subscriber[]>;
   /** Confirmed rows already sent `week`, for the skipped count. */
   countDigestSent(week: string): Promise<number>;
+  /**
+   * Atomically claims one row for `week`: sets the unsubscribe token hash and week
+   * marker only when the row is confirmed and not yet sent `week`. False when a
+   * concurrent run claimed it first.
+   */
+  claimDigest(
+    id: string,
+    week: string,
+    unsubscribeTokenHash: string,
+  ): Promise<boolean>;
 }
 
 export type SendTemplate = (input: {
@@ -127,6 +138,9 @@ export function jakartaIsoWeek(now: Date): string {
 /** Minimum gap between confirm emails to one address. */
 export const CONFIRM_COOLDOWN_MS = 10 * 60_000;
 
+/** Confirm links die after 48 hours. Resubscribe mints a fresh one. */
+export const CONFIRM_TOKEN_TTL_MS = 48 * 60 * 60_000;
+
 export interface SubscribeDeps {
   store: SubscriberStore;
   /** Public origin, no trailing slash, e.g. https://ayokerja.meowlabs.id */
@@ -165,6 +179,7 @@ export async function requestSubscribe(
     await deps.store.update(existing.id, {
       status: 'pending',
       confirmTokenHash: hashToken(token),
+      confirmTokenExpiresAt: new Date(now.getTime() + CONFIRM_TOKEN_TTL_MS),
       // Resubscribe revokes the old unsubscribe link.
       unsubscribeTokenHash: null,
       lastConfirmSentAt: now,
@@ -176,6 +191,7 @@ export async function requestSubscribe(
       email,
       status: 'pending',
       confirmTokenHash: hashToken(token),
+      confirmTokenExpiresAt: new Date(now.getTime() + CONFIRM_TOKEN_TTL_MS),
       unsubscribeTokenHash: null,
       lastDigestWeek: null,
       lastConfirmSentAt: now,
@@ -184,12 +200,16 @@ export async function requestSubscribe(
     });
   }
 
-  await send({
+  const sent = await send({
     templateId: SUBSCRIBE_CONFIRM_TEMPLATE_ID,
     email,
     url: `${deps.origin}/api/subscribe/confirm?token=${token}`,
     label: 'konfirmasi langganan',
   });
+  if (!sent) {
+    // Ops signal only. No address, no token, and the caller response stays uniform.
+    console.error('Email konfirmasi langganan gagal dikirim lewat IRIS.');
+  }
 }
 
 /** Confirms a pending subscription. True only when the token matched a pending row. */
@@ -201,10 +221,17 @@ export async function confirmSubscribe(
   const row = await deps.store.findByConfirmTokenHash(hashToken(token));
   if (!row || row.status !== 'pending') return false;
   if (!tokenMatches(token, row.confirmTokenHash)) return false;
+  const now = deps.now ?? new Date();
+  // Expired links die. Rows from before expiry existed have no date: also dead,
+  // resubscribe issues a fresh link.
+  if (!row.confirmTokenExpiresAt || row.confirmTokenExpiresAt <= now) {
+    return false;
+  }
   await deps.store.update(row.id, {
     status: 'confirmed',
     confirmTokenHash: null,
-    confirmedAt: deps.now ?? new Date(),
+    confirmTokenExpiresAt: null,
+    confirmedAt: now,
   });
   return true;
 }
@@ -243,7 +270,16 @@ export const DIGEST_CAP = 500;
  * the database does not know. An explicit IRIS refusal rolls the marker back for
  * retry. The IRIS idempotency key is deterministic per subscriber per week.
  */
-export async function sendDigest(deps: SubscribeDeps): Promise<DigestResult> {
+let digestChain: Promise<unknown> = Promise.resolve();
+
+/** Serializes digest runs in this process. The store claim guards other processes. */
+export function sendDigest(deps: SubscribeDeps): Promise<DigestResult> {
+  const run = digestChain.then(() => sendDigestInner(deps));
+  digestChain = run.catch(() => undefined);
+  return run;
+}
+
+async function sendDigestInner(deps: SubscribeDeps): Promise<DigestResult> {
   const now = deps.now ?? new Date();
   const week = jakartaIsoWeek(now);
   const send = deps.send ?? defaultSend;
@@ -255,10 +291,12 @@ export async function sendDigest(deps: SubscribeDeps): Promise<DigestResult> {
   for (const row of rows) {
     const token = newToken();
     const previousWeek = row.lastDigestWeek;
-    await deps.store.update(row.id, {
-      unsubscribeTokenHash: hashToken(token),
-      lastDigestWeek: week,
-    });
+    const claimed = await deps.store.claimDigest(
+      row.id,
+      week,
+      hashToken(token),
+    );
+    if (!claimed) continue;
     const ok = await send({
       templateId: JOBS_DIGEST_TEMPLATE_ID,
       email: row.email,
@@ -304,6 +342,7 @@ const CREATE_TABLE = sql`
     status text NOT NULL DEFAULT 'pending'
       CHECK (status in ('pending', 'confirmed', 'unsubscribed')),
     confirm_token_hash text,
+    confirm_token_expires_at timestamptz,
     unsubscribe_token_hash text,
     last_digest_week text,
     last_confirm_sent_at timestamptz,
@@ -322,9 +361,15 @@ export function ensureSubscribersTable(db: Database): Promise<void> {
     globalForSubscribers.gencvSubscribersTable = db
       .execute(CREATE_TABLE)
       .then(() =>
-        db.execute(
-          sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS last_confirm_sent_at timestamptz`,
-        ),
+        db
+          .execute(
+            sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS last_confirm_sent_at timestamptz`,
+          )
+          .then(() =>
+            db.execute(
+              sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS confirm_token_expires_at timestamptz`,
+            ),
+          ),
       )
       .then(
         () => undefined,
@@ -400,6 +445,24 @@ export function drizzleSubscriberStore(db: Database): SubscriberStore {
         .orderBy(subscribers.createdAt, subscribers.id)
         .limit(limit);
       return rows.map(toSubscriber);
+    },
+    async claimDigest(id, week, unsubscribeTokenHash) {
+      await ready();
+      const rows = await db
+        .update(subscribers)
+        .set({ unsubscribeTokenHash, lastDigestWeek: week })
+        .where(
+          and(
+            eq(subscribers.id, id),
+            eq(subscribers.status, 'confirmed'),
+            or(
+              isNull(subscribers.lastDigestWeek),
+              ne(subscribers.lastDigestWeek, week),
+            ),
+          ),
+        )
+        .returning({ id: subscribers.id });
+      return rows.length === 1;
     },
     async countDigestSent(week) {
       await ready();

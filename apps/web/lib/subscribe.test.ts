@@ -48,6 +48,15 @@ function fakeStore(seed: Subscriber[] = []): SubscriberStore & {
         )
         .slice(0, limit);
     },
+    async claimDigest(id, week, unsubscribeTokenHash) {
+      const row = rows.find((r) => r.id === id);
+      if (!row || row.status !== 'confirmed' || row.lastDigestWeek === week) {
+        return false;
+      }
+      row.unsubscribeTokenHash = unsubscribeTokenHash;
+      row.lastDigestWeek = week;
+      return true;
+    },
     async countDigestSent(week) {
       return rows.filter(
         (r) => r.status === 'confirmed' && r.lastDigestWeek === week,
@@ -62,6 +71,7 @@ function confirmedRow(patch: Partial<Subscriber> = {}): Subscriber {
     email: 'user@contoh.com',
     status: 'confirmed',
     confirmTokenHash: null,
+    confirmTokenExpiresAt: null,
     unsubscribeTokenHash: null,
     lastDigestWeek: null,
     lastConfirmSentAt: null,
@@ -345,5 +355,96 @@ describe('clientIp', () => {
       'unknown',
     );
     expect(clientIp(h({}))).toBe('unknown');
+  });
+});
+
+describe('follow-up findings', () => {
+  it('logs confirm send failure without address or token', async () => {
+    const store = fakeStore();
+    const send = vi.fn<SendTemplate>(async () => false);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await requestSubscribe('user@contoh.com', { store, origin: ORIGIN, send });
+    expect(error).toHaveBeenCalledTimes(1);
+    const logged = String(error.mock.calls[0][0]);
+    expect(logged).toContain('konfirmasi langganan');
+    expect(logged).not.toContain('user@contoh.com');
+    const token =
+      new URL(send.mock.calls[0][0].url).searchParams.get('token') ?? '';
+    expect(logged).not.toContain(token);
+    error.mockRestore();
+  });
+
+  it('confirm token expires after 48 hours, resubscribe mints fresh', async () => {
+    const store = fakeStore();
+    const send = vi.fn<SendTemplate>(async () => true);
+    const t0 = new Date('2026-12-18T13:00:00Z');
+    await requestSubscribe('user@contoh.com', {
+      store,
+      origin: ORIGIN,
+      send,
+      now: t0,
+    });
+    const token =
+      new URL(send.mock.calls[0][0].url).searchParams.get('token') ?? '';
+    const after48h = new Date(t0.getTime() + 48 * 60 * 60_000 + 1000);
+    await expect(
+      confirmSubscribe(token, { store, origin: ORIGIN, now: after48h }),
+    ).resolves.toBe(false);
+    expect(store.rows[0].status).toBe('pending');
+    await requestSubscribe('user@contoh.com', {
+      store,
+      origin: ORIGIN,
+      send,
+      now: after48h,
+    });
+    expect(send).toHaveBeenCalledTimes(2);
+    const fresh =
+      new URL(send.mock.calls[1][0].url).searchParams.get('token') ?? '';
+    expect(fresh).not.toBe(token);
+    await expect(
+      confirmSubscribe(fresh, { store, origin: ORIGIN, now: after48h }),
+    ).resolves.toBe(true);
+  });
+
+  it('pending row without expiry cannot confirm', async () => {
+    const store = fakeStore([
+      confirmedRow({
+        status: 'pending',
+        confirmTokenHash: hashToken('token-lama'),
+        confirmTokenExpiresAt: null,
+      }),
+    ]);
+    await expect(
+      confirmSubscribe('token-lama', { store, origin: ORIGIN }),
+    ).resolves.toBe(false);
+  });
+
+  it('digest skips rows a concurrent run already claimed', async () => {
+    const store = fakeStore([confirmedRow()]);
+    store.claimDigest = async () => false;
+    const send = vi.fn<SendTemplate>(async () => true);
+    const result = await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now: new Date('2026-12-18T13:00:00Z'),
+    });
+    expect(result.sent).toBe(0);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('two concurrent digest runs send once total', async () => {
+    const store = fakeStore([confirmedRow()]);
+    const send = vi.fn<SendTemplate>(async () => {
+      await new Promise((r) => setTimeout(r, 10));
+      return true;
+    });
+    const now = new Date('2026-12-18T13:00:00Z');
+    const [a, b] = await Promise.all([
+      sendDigest({ store, origin: ORIGIN, send, now }),
+      sendDigest({ store, origin: ORIGIN, send, now }),
+    ]);
+    expect(a.sent + b.sent).toBe(1);
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });
