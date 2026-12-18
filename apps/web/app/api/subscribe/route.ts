@@ -1,7 +1,11 @@
 import { getDb } from '@/lib/sync/db';
 import { rateLimit } from '@/lib/rate-limit';
 import { SITE_URL } from '@/lib/seo';
-import { drizzleSubscriberStore, requestSubscribe } from '@/lib/subscribe';
+import {
+  clientIp,
+  drizzleSubscriberStore,
+  requestSubscribe,
+} from '@/lib/subscribe';
 
 /**
  * Subscribe to the weekly new-jobs digest. `POST { email }`.
@@ -29,10 +33,7 @@ export async function POST(request: Request) {
   const db = getDb();
   if (!db) return Response.json(GENERIC);
 
-  const ip =
-    request.headers.get('cf-connecting-ip') ??
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    'unknown';
+  const ip = clientIp(request.headers);
   const limit = await rateLimit(`subscribe:${ip}`, 5, 60_000);
   if (!limit.ok) return Response.json(GENERIC);
 

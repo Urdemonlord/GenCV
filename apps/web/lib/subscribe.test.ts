@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  clientIp,
   confirmSubscribe,
   hashToken,
+  isDigestAuthorized,
   jakartaIsoWeek,
   normalizeEmail,
   requestSubscribe,
@@ -11,7 +13,6 @@ import {
   type Subscriber,
   type SubscriberStore,
 } from './subscribe';
-import { isStatsAuthorized } from './stats';
 
 const ORIGIN = 'https://ayokerja.meowlabs.id';
 
@@ -37,8 +38,20 @@ function fakeStore(seed: Subscriber[] = []): SubscriberStore & {
       const row = rows.find((r) => r.id === id);
       if (row) Object.assign(row, patch);
     },
-    async listConfirmed(limit) {
-      return rows.filter((r) => r.status === 'confirmed').slice(0, limit);
+    async listConfirmed(limit, week) {
+      return rows
+        .filter((r) => r.status === 'confirmed' && r.lastDigestWeek !== week)
+        .sort(
+          (a, b) =>
+            a.createdAt.getTime() - b.createdAt.getTime() ||
+            a.id.localeCompare(b.id),
+        )
+        .slice(0, limit);
+    },
+    async countDigestSent(week) {
+      return rows.filter(
+        (r) => r.status === 'confirmed' && r.lastDigestWeek === week,
+      ).length;
     },
   };
 }
@@ -51,6 +64,7 @@ function confirmedRow(patch: Partial<Subscriber> = {}): Subscriber {
     confirmTokenHash: null,
     unsubscribeTokenHash: null,
     lastDigestWeek: null,
+    lastConfirmSentAt: null,
     createdAt: new Date('2026-12-01T00:00:00Z'),
     confirmedAt: new Date('2026-12-01T00:00:00Z'),
     ...patch,
@@ -121,6 +135,37 @@ describe('requestSubscribe', () => {
     await requestSubscribe('user@contoh.com', { store, origin: ORIGIN, send });
     expect(store.rows[0].status).toBe('pending');
     expect(send).toHaveBeenCalledTimes(1);
+    // Old unsubscribe link is revoked on resubscribe.
+    expect(store.rows[0].unsubscribeTokenHash).toBeNull();
+  });
+
+  it('holds a per-email cooldown on confirm resends, old link stays valid', async () => {
+    const store = fakeStore();
+    const send = vi.fn<SendTemplate>(async () => true);
+    const t0 = new Date('2026-12-18T13:00:00Z');
+    await requestSubscribe('user@contoh.com', {
+      store,
+      origin: ORIGIN,
+      send,
+      now: t0,
+    });
+    const firstHash = store.rows[0].confirmTokenHash;
+    await requestSubscribe('user@contoh.com', {
+      store,
+      origin: ORIGIN,
+      send,
+      now: new Date(t0.getTime() + 60_000),
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(store.rows[0].confirmTokenHash).toBe(firstHash);
+    await requestSubscribe('user@contoh.com', {
+      store,
+      origin: ORIGIN,
+      send,
+      now: new Date(t0.getTime() + 11 * 60_000),
+    });
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(store.rows[0].confirmTokenHash).not.toBe(firstHash);
   });
 
   it('ignores malformed email without touching the store', async () => {
@@ -214,6 +259,47 @@ describe('sendDigest', () => {
     expect(store.rows[0].lastDigestWeek).toBeNull();
   });
 
+  it('persists token hash and week before sending, rolls week back on refusal', async () => {
+    const store = fakeStore([confirmedRow()]);
+    const seenDuringSend: { hash: string | null; week: string | null } = {
+      hash: null,
+      week: null,
+    };
+    const send = vi.fn<SendTemplate>(async (input) => {
+      seenDuringSend.hash = store.rows[0].unsubscribeTokenHash;
+      seenDuringSend.week = store.rows[0].lastDigestWeek;
+      const token = new URL(input.url).searchParams.get('token') ?? '';
+      expect(seenDuringSend.hash).toBe(hashToken(token));
+      return false;
+    });
+    const result = await sendDigest({ store, origin: ORIGIN, send, now });
+    expect(seenDuringSend.week).toBe('2026-W51');
+    expect(result.failed).toBe(1);
+    expect(store.rows[0].lastDigestWeek).toBeNull();
+  });
+
+  it('rerun reaches subscribers past the cap instead of starving them', async () => {
+    const seed = Array.from({ length: 505 }, (_, i) =>
+      confirmedRow({
+        id: `sub-${String(i).padStart(3, '0')}`,
+        email: `user${i}@contoh.com`,
+        createdAt: new Date(Date.UTC(2026, 11, 1, 0, 0, i)),
+      }),
+    );
+    const store = fakeStore(seed);
+    const send = vi.fn<SendTemplate>(async () => true);
+    const first = await sendDigest({ store, origin: ORIGIN, send, now });
+    expect(first.sent).toBe(500);
+    const second = await sendDigest({ store, origin: ORIGIN, send, now });
+    expect(second).toEqual({
+      week: '2026-W51',
+      sent: 5,
+      skipped: 500,
+      failed: 0,
+    });
+    expect(send).toHaveBeenCalledTimes(505);
+  });
+
   it('never sends to pending or unsubscribed rows', async () => {
     const store = fakeStore([
       confirmedRow({ status: 'pending' }),
@@ -227,14 +313,37 @@ describe('sendDigest', () => {
 });
 
 describe('digest gate', () => {
-  it('uses the same STATS_TOKEN bearer gate as /api/stats', () => {
-    const env = { STATS_TOKEN: 'rahasia' } as Record<
+  it('uses its own DIGEST_TOKEN, not STATS_TOKEN', () => {
+    const env = { DIGEST_TOKEN: 'rahasia', STATS_TOKEN: 'statistik' } as Record<
       string,
       string | undefined
     >;
-    expect(isStatsAuthorized('Bearer rahasia', env)).toBe(true);
-    expect(isStatsAuthorized('Bearer salah', env)).toBe(false);
-    expect(isStatsAuthorized(null, env)).toBe(false);
-    expect(isStatsAuthorized('Bearer rahasia', {})).toBe(false);
+    expect(isDigestAuthorized('Bearer rahasia', env)).toBe(true);
+    expect(isDigestAuthorized('Bearer statistik', env)).toBe(false);
+    expect(isDigestAuthorized('Bearer salah', env)).toBe(false);
+    expect(isDigestAuthorized(null, env)).toBe(false);
+    expect(isDigestAuthorized('Bearer rahasia', {})).toBe(false);
+  });
+});
+
+describe('clientIp', () => {
+  it('accepts only syntactically valid IPs from the header chain', () => {
+    const h = (init: Record<string, string>) => new Headers(init);
+    expect(clientIp(h({ 'cf-connecting-ip': '203.0.113.7' }))).toBe(
+      '203.0.113.7',
+    );
+    expect(
+      clientIp(
+        h({
+          'cf-connecting-ip': 'bukan-ip',
+          'x-forwarded-for': '198.51.100.2, 10.0.0.1',
+        }),
+      ),
+    ).toBe('198.51.100.2');
+    expect(clientIp(h({ 'x-real-ip': '2001:db8::1' }))).toBe('2001:db8::1');
+    expect(clientIp(h({ 'cf-connecting-ip': 'x'.repeat(500) }))).toBe(
+      'unknown',
+    );
+    expect(clientIp(h({}))).toBe('unknown');
   });
 });

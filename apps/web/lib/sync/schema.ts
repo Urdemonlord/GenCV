@@ -237,6 +237,10 @@ export const subscribers = pgTable(
     unsubscribeTokenHash: text('unsubscribe_token_hash'),
     /** ISO week key (YYYY-Www) of the last digest sent, so a rerun never double-sends. */
     lastDigestWeek: text('last_digest_week'),
+    /** Last confirm email sent, for the per-address resend cooldown. */
+    lastConfirmSentAt: timestamp('last_confirm_sent_at', {
+      withTimezone: true,
+    }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
   },

@@ -4,7 +4,8 @@ import {
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
-import { eq, sql } from 'drizzle-orm';
+import { isIP } from 'node:net';
+import { and, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Database } from './sync/db';
 import { subscribers } from './sync/schema';
 import {
@@ -37,6 +38,7 @@ export interface Subscriber {
   confirmTokenHash: string | null;
   unsubscribeTokenHash: string | null;
   lastDigestWeek: string | null;
+  lastConfirmSentAt: Date | null;
   createdAt: Date;
   confirmedAt: Date | null;
 }
@@ -47,7 +49,10 @@ export interface SubscriberStore {
   findByUnsubscribeTokenHash(hash: string): Promise<Subscriber | null>;
   insert(subscriber: Subscriber): Promise<void>;
   update(id: string, patch: Partial<Subscriber>): Promise<void>;
-  listConfirmed(limit: number): Promise<Subscriber[]>;
+  /** Confirmed rows not yet sent `week`, oldest first, capped at `limit`. */
+  listConfirmed(limit: number, week: string): Promise<Subscriber[]>;
+  /** Confirmed rows already sent `week`, for the skipped count. */
+  countDigestSent(week: string): Promise<number>;
 }
 
 export type SendTemplate = (input: {
@@ -75,6 +80,20 @@ export function newToken(): string {
 
 export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
+}
+
+/** First syntactically valid IP in the proxy header chain, else 'unknown'. */
+export function clientIp(headers: Headers): string {
+  const candidates = [
+    headers.get('cf-connecting-ip'),
+    headers.get('x-forwarded-for')?.split(',')[0],
+    headers.get('x-real-ip'),
+  ];
+  for (const candidate of candidates) {
+    const ip = candidate?.trim();
+    if (ip && isIP(ip)) return ip;
+  }
+  return 'unknown';
 }
 
 function tokenMatches(token: string, hash: string | null): boolean {
@@ -105,6 +124,9 @@ export function jakartaIsoWeek(now: Date): string {
   return `${isoYear}-W${String(week).padStart(2, '0')}`;
 }
 
+/** Minimum gap between confirm emails to one address. */
+export const CONFIRM_COOLDOWN_MS = 10 * 60_000;
+
 export interface SubscribeDeps {
   store: SubscriberStore;
   /** Public origin, no trailing slash, e.g. https://ayokerja.meowlabs.id */
@@ -129,12 +151,23 @@ export async function requestSubscribe(
 
   const existing = await deps.store.findByEmail(email);
   if (existing?.status === 'confirmed') return;
+  // Per-email cooldown: at most one confirm email per address per window, whoever
+  // asks. The earlier link stays valid, and the caller still answers generically.
+  if (
+    existing?.lastConfirmSentAt &&
+    now.getTime() - existing.lastConfirmSentAt.getTime() < CONFIRM_COOLDOWN_MS
+  ) {
+    return;
+  }
 
   const token = newToken();
   if (existing) {
     await deps.store.update(existing.id, {
       status: 'pending',
       confirmTokenHash: hashToken(token),
+      // Resubscribe revokes the old unsubscribe link.
+      unsubscribeTokenHash: null,
+      lastConfirmSentAt: now,
       confirmedAt: null,
     });
   } else {
@@ -145,6 +178,7 @@ export async function requestSubscribe(
       confirmTokenHash: hashToken(token),
       unsubscribeTokenHash: null,
       lastDigestWeek: null,
+      lastConfirmSentAt: now,
       createdAt: now,
       confirmedAt: null,
     });
@@ -201,26 +235,30 @@ export interface DigestResult {
 export const DIGEST_CAP = 500;
 
 /**
- * Sends this week's digest to every confirmed subscriber who has not had it yet.
- * A rerun in the same ISO week skips everyone already sent. The week marker is only
- * written after IRIS accepts, and the IRIS idempotency key is deterministic per
- * subscriber per week, so a crash between send and marker still cannot double-deliver.
+ * Sends this week's digest to confirmed subscribers who have not had it yet, oldest
+ * first, at most DIGEST_CAP per run. The store filters out this week's rows before
+ * the cap, so a rerun continues with the next batch instead of starving everyone
+ * past the cap. The unsubscribe token hash and week marker are persisted before
+ * sending: a crash mid-send can lose one digest, never leave an emailed token that
+ * the database does not know. An explicit IRIS refusal rolls the marker back for
+ * retry. The IRIS idempotency key is deterministic per subscriber per week.
  */
 export async function sendDigest(deps: SubscribeDeps): Promise<DigestResult> {
   const now = deps.now ?? new Date();
   const week = jakartaIsoWeek(now);
   const send = deps.send ?? defaultSend;
-  const rows = await deps.store.listConfirmed(DIGEST_CAP);
+  const rows = await deps.store.listConfirmed(DIGEST_CAP, week);
+  const skipped = await deps.store.countDigestSent(week);
 
   let sent = 0;
-  let skipped = 0;
   let failed = 0;
   for (const row of rows) {
-    if (row.lastDigestWeek === week) {
-      skipped += 1;
-      continue;
-    }
     const token = newToken();
+    const previousWeek = row.lastDigestWeek;
+    await deps.store.update(row.id, {
+      unsubscribeTokenHash: hashToken(token),
+      lastDigestWeek: week,
+    });
     const ok = await send({
       templateId: JOBS_DIGEST_TEMPLATE_ID,
       email: row.email,
@@ -229,16 +267,34 @@ export async function sendDigest(deps: SubscribeDeps): Promise<DigestResult> {
       label: 'digest lowongan',
     });
     if (!ok) {
+      await deps.store.update(row.id, { lastDigestWeek: previousWeek });
       failed += 1;
       continue;
     }
-    await deps.store.update(row.id, {
-      unsubscribeTokenHash: hashToken(token),
-      lastDigestWeek: week,
-    });
     sent += 1;
   }
   return { week, sent, skipped, failed };
+}
+
+export const DIGEST_TOKEN_ENV = 'DIGEST_TOKEN';
+
+/**
+ * Gate for POST /api/subscribe/digest. Separate from STATS_TOKEN: triggering mass
+ * email must not ride on the read-only stats credential. Without DIGEST_TOKEN set,
+ * the endpoint answers 404.
+ */
+export function isDigestAuthorized(
+  authorization: string | null,
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  const token = env[DIGEST_TOKEN_ENV]?.trim();
+  if (!token || !authorization) return false;
+  const presented = authorization.startsWith('Bearer ')
+    ? authorization.slice(7)
+    : '';
+  const a = Buffer.from(presented);
+  const b = Buffer.from(token);
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 const CREATE_TABLE = sql`
@@ -250,6 +306,7 @@ const CREATE_TABLE = sql`
     confirm_token_hash text,
     unsubscribe_token_hash text,
     last_digest_week text,
+    last_confirm_sent_at timestamptz,
     created_at timestamptz NOT NULL,
     confirmed_at timestamptz
   )
@@ -262,13 +319,20 @@ const globalForSubscribers = globalThis as unknown as {
 /** Creates the subscribers table once per process. Migration 0004 does the same by hand. */
 export function ensureSubscribersTable(db: Database): Promise<void> {
   if (!globalForSubscribers.gencvSubscribersTable) {
-    globalForSubscribers.gencvSubscribersTable = db.execute(CREATE_TABLE).then(
-      () => undefined,
-      (error) => {
-        globalForSubscribers.gencvSubscribersTable = undefined;
-        throw error;
-      },
-    );
+    globalForSubscribers.gencvSubscribersTable = db
+      .execute(CREATE_TABLE)
+      .then(() =>
+        db.execute(
+          sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS last_confirm_sent_at timestamptz`,
+        ),
+      )
+      .then(
+        () => undefined,
+        (error) => {
+          globalForSubscribers.gencvSubscribersTable = undefined;
+          throw error;
+        },
+      );
   }
   return globalForSubscribers.gencvSubscribersTable;
 }
@@ -319,14 +383,36 @@ export function drizzleSubscriberStore(db: Database): SubscriberStore {
       await ready();
       await db.update(subscribers).set(patch).where(eq(subscribers.id, id));
     },
-    async listConfirmed(limit) {
+    async listConfirmed(limit, week) {
       await ready();
       const rows = await db
         .select()
         .from(subscribers)
-        .where(eq(subscribers.status, 'confirmed'))
+        .where(
+          and(
+            eq(subscribers.status, 'confirmed'),
+            or(
+              isNull(subscribers.lastDigestWeek),
+              ne(subscribers.lastDigestWeek, week),
+            ),
+          ),
+        )
+        .orderBy(subscribers.createdAt, subscribers.id)
         .limit(limit);
       return rows.map(toSubscriber);
+    },
+    async countDigestSent(week) {
+      await ready();
+      const [row] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(subscribers)
+        .where(
+          and(
+            eq(subscribers.status, 'confirmed'),
+            eq(subscribers.lastDigestWeek, week),
+          ),
+        );
+      return row?.count ?? 0;
     },
   };
 }
