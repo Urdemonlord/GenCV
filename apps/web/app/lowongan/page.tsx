@@ -4,6 +4,7 @@ import { SiteFooter } from '../components/landing/sections';
 import { SiteHeader } from '../components/landing/site-header';
 import { isSyncConfigured } from '@/lib/sync/config';
 import { JobList } from './job-list';
+import { SubscribeForm } from './subscribe-form';
 import { fetchInitialFeed } from './initial-feed';
 
 export const metadata: Metadata = pageMetadata({
@@ -19,7 +20,12 @@ export const dynamic = 'force-dynamic';
 
 // Tema mockup sekarang global (globals.css), jadi pembungkus lokal di sini
 // tidak diperlukan lagi.
-export default async function LowonganPage() {
+export default async function LowonganPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ subscribed?: string }>;
+}) {
+  const { subscribed } = await searchParams;
   // 24 lowongan pertama dirender di server supaya ada di HTML (terindeks,
   // tampil tanpa menunggu JS) tanpa membawa seluruh feed. Browser mengambil
   // sisanya di latar; lihat fetchInitialFeed dan useJobFeed.
@@ -28,10 +34,20 @@ export default async function LowonganPage() {
     <>
       <SiteHeader />
       <main className="min-h-[60vh]">
+        {subscribed === '1' && (
+          <p
+            role="status"
+            className="bg-primary px-4 py-3 text-center text-sm font-extrabold text-white"
+          >
+            Berhasil berlangganan. Kabar lowongan baru akan masuk ke email kamu
+            seminggu sekali.
+          </p>
+        )}
         <JobList
           syncConfigured={isSyncConfigured()}
           initialFeed={initialFeed}
         />
+        <SubscribeForm />
       </main>
       <SiteFooter />
     </>

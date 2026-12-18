@@ -5,20 +5,23 @@ import { randomUUID } from 'node:crypto';
  *
  * IRIS owns the sender, subject, and body: callers send a template id, a recipient, and an
  * action URL whose host must match the app registered in IRIS (`IRIS_INTEGRATION_APPS`).
- * That is deliberate. This app cannot invent email copy or point a reset link at another
- * host, and the API key scope (`email:template:auth.recovery`) only allows this template.
+ * That is deliberate. This app cannot invent email copy or point a link at another host.
+ * The API key needs one scope per template (`email:template:<template-id>`); a template
+ * the key cannot send is refused by IRIS and reported here as `false`.
  *
  * Env: `IRIS_EMAIL_API_URL` (base, no path) and `IRIS_EMAIL_API_KEY` (Bearer). Without both,
- * sending is skipped and reported as `false` instead of throwing: a password-reset request
- * must answer the same way whether the email is registered or not, so a mail outage must
- * never turn into a distinguishable error response.
+ * sending is skipped and reported as `false` instead of throwing: auth and subscribe
+ * requests must answer the same way whether the email is registered or not, so a mail
+ * outage must never turn into a distinguishable error response.
  */
 
 export const IRIS_EMAIL_API_URL_ENV = 'IRIS_EMAIL_API_URL';
 export const IRIS_EMAIL_API_KEY_ENV = 'IRIS_EMAIL_API_KEY';
 
-/** Template registered for this app in IRIS. Scope on the key is `email:template:auth.recovery`. */
+/** Templates registered for this app in IRIS. */
 export const RESET_PASSWORD_TEMPLATE_ID = 'auth.recovery';
+export const SUBSCRIBE_CONFIRM_TEMPLATE_ID = 'auth.subscribe';
+export const JOBS_DIGEST_TEMPLATE_ID = 'jobs.digest';
 
 const SEND_TIMEOUT_MS = 10_000;
 
@@ -30,21 +33,28 @@ export function isEmailConfigured(
   );
 }
 
-export interface SendResetPasswordEmailInput {
+export interface SendIrisEmailInput {
+  templateId: string;
   email: string;
-  /** Full reset URL from Better Auth. Contains the token: never log it. */
+  /** Full action URL on the registered host. May contain a token: never log it. */
   url: string;
+  /**
+   * IRIS deduplicates retries on this key. Defaults to a fresh UUID; pass a deterministic
+   * key when a rerun of the same send must not deliver twice (weekly digest).
+   */
+  idempotencyKey?: string;
+  /** Short Indonesian label for log lines, e.g. "reset password". */
+  label: string;
 }
 
 /**
- * Sends the reset email. Returns true only when IRIS accepted it.
+ * Sends one template email. Returns true only when IRIS accepted it.
  *
- * Never throws and never logs the URL or token. The caller (Better Auth's
- * `sendResetPassword`) must not fail the request either way, or registered emails would
- * answer differently from unregistered ones.
+ * Never throws and never logs the URL or token. Callers must not fail the user request
+ * either way, or registered emails would answer differently from unregistered ones.
  */
-export async function sendResetPasswordEmail(
-  input: SendResetPasswordEmailInput,
+export async function sendIrisEmail(
+  input: SendIrisEmailInput,
   fetchImpl: typeof fetch = fetch,
   env: Record<string, string | undefined> = process.env,
 ): Promise<boolean> {
@@ -52,7 +62,7 @@ export async function sendResetPasswordEmail(
   const apiKey = env[IRIS_EMAIL_API_KEY_ENV]?.trim();
   if (!base || !apiKey) {
     console.error(
-      'Email reset password dilewati: IRIS_EMAIL_API_URL/IRIS_EMAIL_API_KEY belum diatur.',
+      `Email ${input.label} dilewati: IRIS_EMAIL_API_URL/IRIS_EMAIL_API_KEY belum diatur.`,
     );
     return false;
   }
@@ -63,11 +73,10 @@ export async function sendResetPasswordEmail(
       headers: {
         authorization: `Bearer ${apiKey}`,
         'content-type': 'application/json',
-        // IRIS deduplicates retries on this key, so one reset request sends at most one email.
-        'idempotency-key': randomUUID(),
+        'idempotency-key': input.idempotencyKey ?? randomUUID(),
       },
       body: JSON.stringify({
-        template_id: RESET_PASSWORD_TEMPLATE_ID,
+        template_id: input.templateId,
         recipient: input.email,
         action_url: input.url,
       }),
@@ -75,13 +84,36 @@ export async function sendResetPasswordEmail(
     });
     if (!response.ok) {
       console.error(
-        `Email reset password gagal: IRIS menjawab ${response.status}.`,
+        `Email ${input.label} gagal: IRIS menjawab ${response.status}.`,
       );
       return false;
     }
     return true;
   } catch {
-    console.error('Email reset password gagal: IRIS tidak bisa dihubungi.');
+    console.error(`Email ${input.label} gagal: IRIS tidak bisa dihubungi.`);
     return false;
   }
+}
+
+export interface SendResetPasswordEmailInput {
+  email: string;
+  /** Full reset URL from Better Auth. Contains the token: never log it. */
+  url: string;
+}
+
+export async function sendResetPasswordEmail(
+  input: SendResetPasswordEmailInput,
+  fetchImpl: typeof fetch = fetch,
+  env: Record<string, string | undefined> = process.env,
+): Promise<boolean> {
+  return sendIrisEmail(
+    {
+      templateId: RESET_PASSWORD_TEMPLATE_ID,
+      email: input.email,
+      url: input.url,
+      label: 'reset password',
+    },
+    fetchImpl,
+    env,
+  );
 }

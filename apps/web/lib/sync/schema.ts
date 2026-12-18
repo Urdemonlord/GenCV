@@ -218,3 +218,37 @@ export const pageviewDaily = pgTable(
   },
   (table) => [primaryKey({ columns: [table.day, table.pathGroup] })],
 );
+
+/**
+ * Email subscribers for the weekly new-jobs digest. Double opt-in: a row starts `pending`,
+ * the confirm link flips it to `confirmed`, the unsubscribe page flips it to
+ * `unsubscribed`. Only token hashes are stored, never raw tokens; each digest mints a
+ * fresh unsubscribe token. Created by migration 0004 and also by
+ * `CREATE TABLE IF NOT EXISTS` on first write, like `pageview_daily`.
+ */
+export const subscribers = pgTable(
+  'subscribers',
+  {
+    id: text('id').primaryKey(),
+    /** Lowercase, unique. One row per address, whatever its status. */
+    email: text('email').notNull().unique(),
+    status: text('status').notNull().default('pending'),
+    confirmTokenHash: text('confirm_token_hash'),
+    unsubscribeTokenHash: text('unsubscribe_token_hash'),
+    /** ISO week key (YYYY-Www) of the last digest sent, so a rerun never double-sends. */
+    lastDigestWeek: text('last_digest_week'),
+    /** Last confirm email sent, for the per-address resend cooldown. */
+    lastConfirmSentAt: timestamp('last_confirm_sent_at', {
+      withTimezone: true,
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+  },
+  (table) => [
+    index('subscribers_status_idx').on(table.status),
+    check(
+      'subscribers_status',
+      sql`${table.status} in ('pending', 'confirmed', 'unsubscribed')`,
+    ),
+  ],
+);
