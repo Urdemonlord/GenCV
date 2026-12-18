@@ -145,7 +145,7 @@ export function EditorShell({
           {ready && (
             <Button variant="outline" size="sm" onClick={openAnalysis}>
               <Gauge aria-hidden="true" />
-              <span className="hidden sm:inline">Analisis ATS</span>
+              <span className="sr-only sm:not-sr-only">Analisis ATS</span>
               <span className="rounded bg-primary px-1.5 text-xs font-bold text-primary-foreground">
                 {analysis.overall}
               </span>
