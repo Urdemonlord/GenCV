@@ -19,6 +19,23 @@ import { sendResetPasswordEmail } from './email';
  * switched off: callers use `getAuth()` and answer 503. `nextCookies()` must stay the last
  * plugin so it can attach Set-Cookie headers for server actions.
  */
+/**
+ * Headers Better Auth may read the client IP from, in order.
+ *
+ * Production chain: Cloudflare, then nginx, then this app on 127.0.0.1:3102. Cloudflare
+ * sets `cf-connecting-ip` to the real visitor. nginx must pass it through (default) and
+ * should also set `x-forwarded-for` / `x-real-ip`. Better Auth defaults to
+ * `x-forwarded-for` only; without it every visitor fell into one shared rate-limit
+ * bucket. Trusting these headers is safe only because the app port binds localhost
+ * behind nginx, so visitors cannot reach it directly and forge them. If the app is
+ * ever exposed directly, this list must go.
+ */
+export const IP_ADDRESS_HEADERS = [
+  'cf-connecting-ip',
+  'x-forwarded-for',
+  'x-real-ip',
+];
+
 function buildAuth() {
   const db = getDb();
   if (!db) return null;
@@ -64,6 +81,7 @@ function buildAuth() {
     },
     advanced: {
       database: { generateId: () => randomUUID() },
+      ipAddress: { ipAddressHeaders: IP_ADDRESS_HEADERS },
     },
     plugins: [nextCookies()],
   });

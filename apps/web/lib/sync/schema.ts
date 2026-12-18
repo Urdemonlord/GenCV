@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   index,
   integer,
   jsonb,
@@ -67,8 +68,12 @@ export const account = pgTable(
     accessToken: text('access_token'),
     refreshToken: text('refresh_token'),
     idToken: text('id_token'),
-    accessTokenExpiresAt: timestamp('access_token_expires_at', { withTimezone: true }),
-    refreshTokenExpiresAt: timestamp('refresh_token_expires_at', { withTimezone: true }),
+    accessTokenExpiresAt: timestamp('access_token_expires_at', {
+      withTimezone: true,
+    }),
+    refreshTokenExpiresAt: timestamp('refresh_token_expires_at', {
+      withTimezone: true,
+    }),
     scope: text('scope'),
     /** Hashed password for the email+password provider. Never a plaintext value. */
     password: text('password'),
@@ -80,7 +85,10 @@ export const account = pgTable(
     // A provider identity is the pair (provider_id, account_id). Better Auth throws at runtime
     // when that pair resolves to more than one row, so keep the duplicate impossible in the
     // database rather than discovering it mid-sign-in.
-    unique('account_provider_account_unique').on(table.providerId, table.accountId),
+    unique('account_provider_account_unique').on(
+      table.providerId,
+      table.accountId,
+    ),
   ],
 );
 
@@ -131,7 +139,10 @@ export const documents = pgTable(
     index('documents_user_updated_idx').on(table.userId, table.updatedAt),
     // `deleted` and `body IS NULL` are both tombstone markers, so they must not disagree:
     // a half-written tombstone would sync as a live document with no content.
-    check('documents_tombstone_has_no_body', sql`${table.deleted} = (${table.body} IS NULL)`),
+    check(
+      'documents_tombstone_has_no_body',
+      sql`${table.deleted} = (${table.body} IS NULL)`,
+    ),
   ],
 );
 
@@ -148,7 +159,9 @@ export const aiCredits = pgTable(
     balance: integer('balance').notNull().default(0),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
   },
-  (table) => [check('ai_credits_balance_not_negative', sql`${table.balance} >= 0`)],
+  (table) => [
+    check('ai_credits_balance_not_negative', sql`${table.balance} >= 0`),
+  ],
 );
 
 /**
@@ -178,7 +191,30 @@ export const creditPayments = pgTable(
   },
   (table) => [
     index('credit_payments_user_idx').on(table.userId, table.createdAt),
-    check('credit_payments_status', sql`${table.status} in ('pending', 'paid', 'expired', 'cancelled', 'reversed')`),
-    check('credit_payments_amount', sql`${table.amount} > 0 and ${table.amount} <= ${table.price} and ${table.credits} > 0`),
+    check(
+      'credit_payments_status',
+      sql`${table.status} in ('pending', 'paid', 'expired', 'cancelled', 'reversed')`,
+    ),
+    check(
+      'credit_payments_amount',
+      sql`${table.amount} > 0 and ${table.amount} <= ${table.price} and ${table.credits} > 0`,
+    ),
   ],
+);
+
+/**
+ * Daily pageview counter, one row per day per path group. Deliberately no IP, no cookie,
+ * no user agent: this answers "how many visits", never "who". Created by migration 0003
+ * and also by `CREATE TABLE IF NOT EXISTS` on first write, so counting works even before
+ * the migration is applied by hand.
+ */
+export const pageviewDaily = pgTable(
+  'pageview_daily',
+  {
+    /** Calendar day in Asia/Jakarta, the audience's timezone. */
+    day: date('day').notNull(),
+    pathGroup: text('path_group').notNull(),
+    views: integer('views').notNull().default(0),
+  },
+  (table) => [primaryKey({ columns: [table.day, table.pathGroup] })],
 );
