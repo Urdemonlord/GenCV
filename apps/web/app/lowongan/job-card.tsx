@@ -2,9 +2,15 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
-import { BarChart3, Bookmark, Briefcase, MapPin } from 'lucide-react';
+import {
+  BadgeCheck,
+  BarChart3,
+  Bookmark,
+  Briefcase,
+  MapPin,
+} from 'lucide-react';
 import { buttonVariants } from '@/components/ds';
-import type { HunterJob } from '@/lib/cv/hunter';
+import { parseCheckedDate, type HunterJob } from '@/lib/cv/hunter';
 import type { KeywordMatch } from '@/lib/cv/analysis/keywords';
 import { cn } from '@/lib/cn';
 import {
@@ -129,6 +135,33 @@ export function relativePosted(datePosted: string): string | null {
   return `${Math.floor(days / 7)} minggu lalu`;
 }
 
+const MONTHS_ID = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+/**
+ * Tanggal cek terakhir dalam format Indonesia pendek ("18 Des 2026").
+ * Diurai dari string YYYY-MM-DD langsung, tanpa Date, supaya tidak bergeser
+ * karena zona waktu. Null bila kosong atau tidak valid: elemennya lalu
+ * disembunyikan, kesegaran tidak pernah dikarang.
+ */
+export function formatCheckedDate(lastChecked: string): string | null {
+  const parsed = parseCheckedDate(lastChecked);
+  if (!parsed) return null;
+  return `${parsed.day} ${MONTHS_ID[parsed.month - 1]} ${parsed.year}`;
+}
+
 // Aksi kartu: Button variant accent / brand-outline, versi ringkas.
 const btnCardAccent = cn(
   buttonVariants({ variant: 'accent', size: null }),
@@ -171,6 +204,7 @@ export function JobCard({
   const type = normalizedType(job);
   const exp = experienceText(job);
   const posted = relativePosted(job.datePosted);
+  const checked = formatCheckedDate(job.lastChecked);
   const notes = [
     job.flagDemoLike ? 'Perlu dicek — mirip lowongan demo' : null,
     !job.description ? 'Deskripsi belum ada — tempel di editor' : null,
@@ -226,6 +260,12 @@ export function JobCard({
           Sumber: {siteName(job.site)}
           {posted ? ` · ${posted}` : ''}
         </p>
+        {checked && (
+          <p className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-primary">
+            <BadgeCheck className="size-3" aria-hidden="true" />
+            Dicek masih buka · {checked}
+          </p>
+        )}
         {notes.length > 0 && (
           <p className="mt-1 text-xs text-muted-foreground/80">
             {notes.join(' · ')}

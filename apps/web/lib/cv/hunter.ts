@@ -16,6 +16,8 @@ export interface HunterJob {
   companyLogo: string;
   location: string;
   datePosted: string;
+  /** Tanggal terakhir lowongan diverifikasi masih buka (YYYY-MM-DD); '' bila belum pernah dicek. */
+  lastChecked: string;
   jobType: string;
   isRemote: boolean;
   jobUrl: string;
@@ -32,7 +34,51 @@ export interface HunterParseResult {
 /** A job ad is long, but a pasted-in feed file should not be unbounded. */
 const MAX_DESCRIPTION_CHARS = 50_000;
 
-const asText = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+const asText = (value: unknown): string =>
+  typeof value === 'string' ? value.trim() : '';
+
+/**
+ * Tanggal cek terakhir hanya diterima dalam format YYYY-MM-DD yang benar
+ * di kalender dan tidak di masa depan (zona Asia/Jakarta). Satu validator
+ * ini dipakai parser feed dan kartu lowongan, supaya aturannya tidak
+ * bercabang. Nilai lain ditolak: kartu tidak pernah menampilkan kesegaran
+ * yang tidak terbukti.
+ */
+export function parseCheckedDate(
+  value: unknown,
+): { year: number; month: number; day: number } | null {
+  const text = asText(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12) return null;
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysInMonth = [
+    31,
+    leap ? 29 : 28,
+    31,
+    30,
+    31,
+    30,
+    31,
+    31,
+    30,
+    31,
+    30,
+    31,
+  ][month - 1];
+  if (day < 1 || day > daysInMonth) return null;
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+  }).format(new Date());
+  if (text > today) return null;
+  return { year, month, day };
+}
+
+const asCheckedDate = (value: unknown): string =>
+  parseCheckedDate(value) ? asText(value) : '';
 
 /**
  * Logo hanya diterima dari URL http(s) absolut. Nilai lain (relatif,
@@ -73,11 +119,13 @@ export function parseHunterJobs(parsed: unknown): HunterParseResult {
       companyLogo: asHttpUrl(record.company_logo ?? record.companyLogo),
       location: asText(record.location),
       datePosted: asText(record.date_posted ?? record.datePosted),
+      lastChecked: asCheckedDate(record.last_checked ?? record.lastChecked),
       jobType: asText(record.job_type ?? record.jobType),
       isRemote: record.is_remote === true || record.isRemote === true,
       jobUrl,
       description: asText(record.description).slice(0, MAX_DESCRIPTION_CHARS),
-      flagDemoLike: record.flag_demo_like === true || record.flagDemoLike === true,
+      flagDemoLike:
+        record.flag_demo_like === true || record.flagDemoLike === true,
     });
   }
   return { jobs, skipped };
@@ -124,6 +172,14 @@ export const HUNTER_PORTALS: HunterPortal[] = [
   { name: 'BDJobs', status: 'aktif', note: 'Dicari hunter harian.' },
   { name: 'HelloWork', status: 'aktif', note: 'Dicari hunter harian.' },
   { name: 'Google Jobs', status: 'aktif', note: 'Dicari hunter harian.' },
-  { name: 'JobStreet', status: 'belum', note: 'Tidak ada API publik / board JobSpy — dikumpulkan manual lewat koleksi harian.' },
-  { name: 'Glints', status: 'belum', note: 'Tidak ada API publik / board JobSpy — dikumpulkan manual lewat koleksi harian.' },
+  {
+    name: 'JobStreet',
+    status: 'belum',
+    note: 'Tidak ada API publik / board JobSpy — dikumpulkan manual lewat koleksi harian.',
+  },
+  {
+    name: 'Glints',
+    status: 'belum',
+    note: 'Tidak ada API publik / board JobSpy — dikumpulkan manual lewat koleksi harian.',
+  },
 ];

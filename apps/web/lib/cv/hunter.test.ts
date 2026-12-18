@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { HUNTER_FEED_URL, HUNTER_PORTALS, cvTitleForJob, parseHunterJobs } from './hunter';
+import {
+  HUNTER_FEED_URL,
+  HUNTER_PORTALS,
+  cvTitleForJob,
+  parseHunterJobs,
+} from './hunter';
 
 const job = (overrides: Record<string, unknown> = {}) => ({
   site: 'linkedin',
@@ -32,14 +37,19 @@ describe('parseHunterJobs', () => {
   });
 
   it('keeps a description when the feed already carries one, capped', () => {
-    const { jobs } = parseHunterJobs([job({ description: 'x'.repeat(60_000) })]);
+    const { jobs } = parseHunterJobs([
+      job({ description: 'x'.repeat(60_000) }),
+    ]);
     expect(jobs[0].description).toHaveLength(50_000);
   });
 
   it('keeps a company logo from the feed, in either key spelling', () => {
     const { jobs } = parseHunterJobs([
       job({ company_logo: 'https://example.com/logo.png' }),
-      job({ job_url: 'https://example.com/jobs/2', companyLogo: 'https://example.com/logo2.png' }),
+      job({
+        job_url: 'https://example.com/jobs/2',
+        companyLogo: 'https://example.com/logo2.png',
+      }),
     ]);
     expect(jobs[0].companyLogo).toBe('https://example.com/logo.png');
     expect(jobs[1].companyLogo).toBe('https://example.com/logo2.png');
@@ -54,25 +64,73 @@ describe('parseHunterJobs', () => {
     expect(jobs.map((entry) => entry.companyLogo)).toEqual(['', '', '']);
   });
 
+  it('keeps last_checked when valid, in either key spelling', () => {
+    const { jobs } = parseHunterJobs([
+      job({ last_checked: '2026-12-18' }),
+      job({ job_url: 'https://example.com/jobs/2', lastChecked: '2026-12-17' }),
+    ]);
+    expect(jobs.map((entry) => entry.lastChecked)).toEqual([
+      '2026-12-18',
+      '2026-12-17',
+    ]);
+  });
+
+  it('drops a missing or invalid last_checked to empty, never inventing freshness', () => {
+    const { jobs } = parseHunterJobs([
+      job(),
+      job({
+        job_url: 'https://example.com/jobs/2',
+        last_checked: '18/12/2026',
+      }),
+      job({
+        job_url: 'https://example.com/jobs/3',
+        last_checked: '2026-13-40',
+      }),
+      job({ job_url: 'https://example.com/jobs/4', last_checked: 20261218 }),
+      job({
+        job_url: 'https://example.com/jobs/5',
+        last_checked: '2026-02-31',
+      }),
+      job({
+        job_url: 'https://example.com/jobs/6',
+        last_checked: '2999-01-01',
+      }),
+    ]);
+    expect(jobs.map((entry) => entry.lastChecked)).toEqual([
+      '',
+      '',
+      '',
+      '',
+      '',
+      '',
+    ]);
+  });
+
   it('rejects a non-array feed without throwing', () => {
     expect(parseHunterJobs({})).toEqual({ jobs: [], skipped: 0 });
   });
 
   it('builds a per-company CV title', () => {
     const { jobs } = parseHunterJobs([job()]);
-    expect(cvTitleForJob(jobs[0])).toBe('CV Golang Developer \u2013 Contoh Corp');
+    expect(cvTitleForJob(jobs[0])).toBe(
+      'CV Golang Developer \u2013 Contoh Corp',
+    );
   });
 });
 
 describe('HUNTER_FEED_URL', () => {
   it('points at the public hunter feed repo', () => {
-    expect(HUNTER_FEED_URL).toBe('https://raw.githubusercontent.com/Urdemonlord/gencv-hunter-feed/main/jobs.json');
+    expect(HUNTER_FEED_URL).toBe(
+      'https://raw.githubusercontent.com/Urdemonlord/gencv-hunter-feed/main/jobs.json',
+    );
   });
 });
 
 describe('HUNTER_PORTALS', () => {
   it('marks exactly the daily cron boards as active and JobStreet/Glints as unavailable', () => {
-    const active = HUNTER_PORTALS.filter((portal) => portal.status === 'aktif').map((portal) => portal.name);
+    const active = HUNTER_PORTALS.filter(
+      (portal) => portal.status === 'aktif',
+    ).map((portal) => portal.name);
     expect(active).toEqual([
       'LinkedIn',
       'Indeed',
@@ -85,7 +143,9 @@ describe('HUNTER_PORTALS', () => {
       'Google Jobs',
     ]);
     for (const name of ['JobStreet', 'Glints']) {
-      expect(HUNTER_PORTALS.find((portal) => portal.name === name)?.status).toBe('belum');
+      expect(
+        HUNTER_PORTALS.find((portal) => portal.name === name)?.status,
+      ).toBe('belum');
     }
   });
 });
