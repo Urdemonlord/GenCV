@@ -6,28 +6,28 @@ Aturan: agent yang mengubah, menambah, atau menghapus layar UI wajib memperbarui
 
 ## Layar
 
-| Layar/Route | Isi utama | File pemilik |
-|---|---|---|
-| `/` Beranda | Hero, fitur, template, cara kerja, FAQ, Mulai gratis | `apps/web/app/page.tsx` |
-| `/lowongan` Jelajahi Lowongan | Feed lowongan, filter, kartu lowongan, badge dicek masih buka, form kabar lowongan | `apps/web/app/lowongan/page.tsx` |
-| `/lowongan/remote` | Lowongan remote saja | `apps/web/app/lowongan/remote/page.tsx` |
-| `/editor` Editor CV | Form seksi CV, pratinjau, analisis, skor kecocokan, export | `apps/web/app/editor/page.tsx` |
-| `/dashboard` CV saya | Daftar CV, panel sinkron | `apps/web/app/dashboard/page.tsx` |
-| `/profil` Profil | Akun, sesi, keluar | `apps/web/app/profil/page.tsx` |
-| `/masuk` Masuk dan daftar | Form masuk, mode daftar lewat `?mode=daftar`, tidak ada route daftar terpisah | `apps/web/app/masuk/page.tsx` |
-| `/lupa-password` | Minta tautan atur ulang password | `apps/web/app/lupa-password/page.tsx` |
-| `/atur-ulang-password` | Atur password baru dari tautan email | `apps/web/app/atur-ulang-password/page.tsx` |
-| `/berhenti-berlangganan` | Konfirmasi berhenti kabar lowongan dari tautan email | `apps/web/app/berhenti-berlangganan/page.tsx` |
-| `/career-intelligence` | Halaman intelijen karier, noindex | `apps/web/app/career-intelligence/page.tsx` |
-| `/templates` Template | Galeri template CV | `apps/web/app/templates/page.tsx` |
-| `/artikel` Artikel | Daftar artikel dan panduan | `apps/web/app/artikel/page.tsx` |
-| `/artikel/[slug]` | Isi artikel | `apps/web/app/artikel/[slug]/page.tsx` |
-| `/kredit` Kredit | Beli kredit AI | `apps/web/app/kredit/page.tsx` |
-| `/privasi` | Kebijakan privasi | `apps/web/app/privasi/page.tsx` |
-| `/syarat` | Syarat dan ketentuan | `apps/web/app/syarat/page.tsx` |
-| `/builder` | Redirect legacy ke `/editor` | `apps/web/app/builder/page.tsx` |
-| `/result` | Redirect legacy ke `/editor` | `apps/web/app/result/page.tsx` |
-| Route tak dikenal | Halaman 404 | `apps/web/app/not-found.tsx` |
+| Layar/Route                   | Isi utama                                                                          | File pemilik                                  |
+| ----------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------- |
+| `/` Beranda                   | Hero, fitur, template, cara kerja, FAQ, Mulai gratis                               | `apps/web/app/page.tsx`                       |
+| `/lowongan` Jelajahi Lowongan | Feed lowongan, filter, kartu lowongan, badge dicek masih buka, form kabar lowongan | `apps/web/app/lowongan/page.tsx`              |
+| `/lowongan/remote`            | Lowongan remote saja                                                               | `apps/web/app/lowongan/remote/page.tsx`       |
+| `/editor` Editor CV           | Form seksi CV, pratinjau, analisis, skor kecocokan, export                         | `apps/web/app/editor/page.tsx`                |
+| `/dashboard` CV saya          | Daftar CV, panel sinkron                                                           | `apps/web/app/dashboard/page.tsx`             |
+| `/profil` Profil              | Akun, sesi, keluar                                                                 | `apps/web/app/profil/page.tsx`                |
+| `/masuk` Masuk dan daftar     | Form masuk, mode daftar lewat `?mode=daftar`, tidak ada route daftar terpisah      | `apps/web/app/masuk/page.tsx`                 |
+| `/lupa-password`              | Minta tautan atur ulang password                                                   | `apps/web/app/lupa-password/page.tsx`         |
+| `/atur-ulang-password`        | Atur password baru dari tautan email                                               | `apps/web/app/atur-ulang-password/page.tsx`   |
+| `/berhenti-berlangganan`      | Konfirmasi berhenti kabar lowongan dari tautan email                               | `apps/web/app/berhenti-berlangganan/page.tsx` |
+| `/career-intelligence`        | Halaman intelijen karier, noindex                                                  | `apps/web/app/career-intelligence/page.tsx`   |
+| `/templates` Template         | Galeri template CV                                                                 | `apps/web/app/templates/page.tsx`             |
+| `/artikel` Artikel            | Daftar artikel dan panduan                                                         | `apps/web/app/artikel/page.tsx`               |
+| `/artikel/[slug]`             | Isi artikel                                                                        | `apps/web/app/artikel/[slug]/page.tsx`        |
+| `/kredit` Kredit              | Beli kredit AI                                                                     | `apps/web/app/kredit/page.tsx`                |
+| `/privasi`                    | Kebijakan privasi                                                                  | `apps/web/app/privasi/page.tsx`               |
+| `/syarat`                     | Syarat dan ketentuan                                                               | `apps/web/app/syarat/page.tsx`                |
+| `/builder`                    | Redirect legacy ke `/editor`                                                       | `apps/web/app/builder/page.tsx`               |
+| `/result`                     | Redirect legacy ke `/editor`                                                       | `apps/web/app/result/page.tsx`                |
+| Route tak dikenal             | Halaman 404                                                                        | `apps/web/app/not-found.tsx`                  |
 
 ## Komponen pemilik per area
 
@@ -40,19 +40,19 @@ Aturan: agent yang mengubah, menambah, atau menghapus layar UI wajib memperbarui
 
 ## API
 
-| Route API | Fungsi | File pemilik |
-|---|---|---|
-| `/api/auth/[...all]` | Better Auth: masuk, daftar, reset password | `apps/web/app/api/auth/[...all]/route.ts` |
-| `GET/POST /api/sync` | Sinkronisasi CV akun | `apps/web/app/api/sync/route.ts` |
-| `POST /api/subscribe` | Langganan kabar lowongan, double opt-in | `apps/web/app/api/subscribe/route.ts` |
-| `GET/POST /api/subscribe/confirm` | Konfirmasi langganan dari email | `apps/web/app/api/subscribe/confirm/route.ts` |
-| `POST /api/subscribe/unsubscribe` | Berhenti berlangganan | `apps/web/app/api/subscribe/unsubscribe/route.ts` |
-| `POST /api/subscribe/digest` | Kirim digest mingguan, Bearer token digest | `apps/web/app/api/subscribe/digest/route.ts` |
-| `POST /api/stats/view` | Beacon kunjungan, tanpa IP tersimpan | `apps/web/app/api/stats/view/route.ts` |
-| `GET /api/stats` | Angka pemakaian, Bearer token stats | `apps/web/app/api/stats/route.ts` |
-| `POST /api/ai` | Asisten AI editor | `apps/web/app/api/ai/route.ts` |
-| `/api/credits`, `/api/credits/checkout`, `/api/credits/payments/[id]`, `/api/credits/webhook` | Kredit AI dan pembayaran | `apps/web/app/api/credits/route.ts` dan folder yang sama |
-| `GET /feed.xml` | RSS artikel | `apps/web/app/feed.xml/route.ts` |
+| Route API                                                                                     | Fungsi                                     | File pemilik                                             |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------- |
+| `/api/auth/[...all]`                                                                          | Better Auth: masuk, daftar, reset password | `apps/web/app/api/auth/[...all]/route.ts`                |
+| `GET/POST /api/sync`                                                                          | Sinkronisasi CV akun                       | `apps/web/app/api/sync/route.ts`                         |
+| `POST /api/subscribe`                                                                         | Langganan kabar lowongan, double opt-in    | `apps/web/app/api/subscribe/route.ts`                    |
+| `GET/POST /api/subscribe/confirm`                                                             | Konfirmasi langganan dari email            | `apps/web/app/api/subscribe/confirm/route.ts`            |
+| `POST /api/subscribe/unsubscribe`                                                             | Berhenti berlangganan                      | `apps/web/app/api/subscribe/unsubscribe/route.ts`        |
+| `POST /api/subscribe/digest`                                                                  | Kirim digest mingguan, Bearer token digest | `apps/web/app/api/subscribe/digest/route.ts`             |
+| `POST /api/stats/view`                                                                        | Beacon kunjungan, tanpa IP tersimpan       | `apps/web/app/api/stats/view/route.ts`                   |
+| `GET /api/stats`                                                                              | Angka pemakaian, Bearer token stats        | `apps/web/app/api/stats/route.ts`                        |
+| `POST /api/ai`                                                                                | Asisten AI editor                          | `apps/web/app/api/ai/route.ts`                           |
+| `/api/credits`, `/api/credits/checkout`, `/api/credits/payments/[id]`, `/api/credits/webhook` | Kredit AI dan pembayaran                   | `apps/web/app/api/credits/route.ts` dan folder yang sama |
+| `GET /feed.xml`                                                                               | RSS artikel                                | `apps/web/app/feed.xml/route.ts`                         |
 
 ## Logika pemilik
 
