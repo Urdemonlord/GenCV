@@ -127,9 +127,26 @@ export function JobResults({
                       onToggle: () => savedJobs.toggleSaved(job.jobUrl),
                     }}
                     application={{
-                      status: applications.applications.get(job.jobUrl) ?? '',
-                      onChange: (status) =>
-                        applications.setStatus(job.jobUrl, status),
+                      // Satu sumber kebenaran untuk Tersimpan: bookmark.
+                      // Status tersimpan mengikuti bookmark, bukan peta status.
+                      status:
+                        applications.applications.get(job.jobUrl) ??
+                        (savedJobs.saved.has(job.jobUrl) ? 'tersimpan' : ''),
+                      onChange: (status) => {
+                        if (status === 'tersimpan') {
+                          applications.setStatus(job.jobUrl, '');
+                          if (!savedJobs.saved.has(job.jobUrl))
+                            savedJobs.toggleSaved(job.jobUrl);
+                        } else {
+                          applications.setStatus(job.jobUrl, status);
+                          if (
+                            status === '' &&
+                            savedJobs.saved.has(job.jobUrl) &&
+                            !applications.applications.has(job.jobUrl)
+                          )
+                            savedJobs.toggleSaved(job.jobUrl);
+                        }
+                      },
                     }}
                   />
                 ))}
