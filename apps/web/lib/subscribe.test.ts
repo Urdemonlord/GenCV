@@ -5,6 +5,8 @@ import {
   hashToken,
   isDigestAuthorized,
   jakartaIsoWeek,
+  jobMatchesKeywords,
+  normalizeKeywords,
   normalizeEmail,
   requestSubscribe,
   sendDigest,
@@ -74,6 +76,7 @@ function confirmedRow(patch: Partial<Subscriber> = {}): Subscriber {
     confirmTokenExpiresAt: null,
     unsubscribeTokenHash: null,
     lastDigestWeek: null,
+    keywords: null,
     lastConfirmSentAt: null,
     createdAt: new Date('2026-12-01T00:00:00Z'),
     confirmedAt: new Date('2026-12-01T00:00:00Z'),
@@ -447,5 +450,47 @@ describe('follow-up findings', () => {
     ]);
     expect(a.sent + b.sent).toBe(1);
     expect(send).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('kata kunci alert', () => {
+  it('normalisasi maks 5, huruf kecil, tanpa duplikat', () => {
+    expect(normalizeKeywords('Golang, data, GOLANG, a, marketing')).toBe(
+      'golang,data,marketing',
+    );
+    expect(normalizeKeywords('')).toBeNull();
+    expect(normalizeKeywords(42)).toBeNull();
+  });
+  it('cocok di judul, perusahaan, atau isi', () => {
+    const job = {
+      title: 'Backend Engineer',
+      company: 'Acme',
+      description: 'Go dan Postgres',
+    };
+    expect(jobMatchesKeywords(job, 'golang,postgres')).toBe(true);
+    expect(jobMatchesKeywords(job, 'marketing')).toBe(false);
+    expect(jobMatchesKeywords(job, null)).toBe(true);
+  });
+  it('digest membawa kata kunci di tautan kabar', async () => {
+    const store = fakeStore([confirmedRow({ keywords: 'golang,data' })]);
+    const send = vi.fn<SendTemplate>(async () => true);
+    await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now: new Date('2026-12-21T02:46:00Z'),
+    });
+    expect(send.mock.calls[0][0].url).toContain('&kata=golang%2Cdata');
+  });
+  it('pelanggan terkonfirmasi bisa memperbarui kata kunci', async () => {
+    const store = fakeStore([confirmedRow()]);
+    const send = vi.fn<SendTemplate>(async () => true);
+    await requestSubscribe(
+      store.rows[0].email,
+      { store, origin: ORIGIN, send },
+      'golang',
+    );
+    expect(store.rows[0].keywords).toBe('golang');
+    expect(send).not.toHaveBeenCalled();
   });
 });

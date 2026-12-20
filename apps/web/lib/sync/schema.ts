@@ -241,6 +241,8 @@ export const subscribers = pgTable(
     unsubscribeTokenHash: text('unsubscribe_token_hash'),
     /** ISO week key (YYYY-Www) of the last digest sent, so a rerun never double-sends. */
     lastDigestWeek: text('last_digest_week'),
+    /** Alert keywords, comma joined lowercase. Null means all new jobs. */
+    keywords: text('keywords'),
     /** Last confirm email sent, for the per-address resend cooldown. */
     lastConfirmSentAt: timestamp('last_confirm_sent_at', {
       withTimezone: true,
@@ -253,6 +255,32 @@ export const subscribers = pgTable(
     check(
       'subscribers_status',
       sql`${table.status} in ('pending', 'confirmed', 'unsubscribed')`,
+    ),
+  ],
+);
+
+/**
+ * Job application status and bookmark per user per job URL. Status and saved
+ * carry separate device timestamps, last write wins per field. A null status
+ * is a tombstone so a cleared status reaches other devices.
+ */
+export const jobApplications = pgTable(
+  'job_applications',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    jobUrl: text('job_url').notNull(),
+    status: text('status'),
+    statusUpdatedAt: bigint('status_updated_at', { mode: 'number' }).notNull(),
+    saved: boolean('saved').notNull().default(false),
+    savedUpdatedAt: bigint('saved_updated_at', { mode: 'number' }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.jobUrl] }),
+    check(
+      'job_applications_status',
+      sql`${table.status} is null or ${table.status} in ('tersimpan', 'melamar', 'dipanggil', 'ditolak', 'diterima')`,
     ),
   ],
 );

@@ -13,16 +13,16 @@ export function SubscribeForm() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const email = String(
-      new FormData(event.currentTarget).get('email') ?? '',
-    ).trim();
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get('email') ?? '').trim();
+    const keywords = String(form.get('keywords') ?? '').trim();
     if (!email || busy) return;
     setBusy(true);
     try {
       await fetch('/api/subscribe', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, keywords }),
       });
     } catch {
       // Same generic message either way; a network error must not look different.
@@ -47,7 +47,8 @@ export function SubscribeForm() {
         </h2>
         <p className="mt-2 max-w-[620px] text-sm font-medium leading-[1.55] text-foreground-soft sm:text-base">
           Lowongan baru masuk tiap hari. Berlangganan biar tidak ketinggalan,
-          kami kirim ringkasannya ke email kamu.
+          kami kirim ringkasannya ke email kamu. Isi kata kunci bila hanya mau
+          lowongan tertentu, contoh golang, data, marketing.
         </p>
         {done ? (
           <p
@@ -70,6 +71,15 @@ export function SubscribeForm() {
                 required
                 autoComplete="email"
                 placeholder="email@kamu.com"
+                className="w-full min-w-0 bg-transparent py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+              />
+            </label>
+            <label className="flex min-h-11 flex-1 items-center rounded-[14px] border-[1.5px] border-primary bg-white px-4">
+              <span className="sr-only">Kata kunci, boleh kosong</span>
+              <input
+                type="text"
+                name="keywords"
+                placeholder="Kata kunci, boleh kosong"
                 className="w-full min-w-0 bg-transparent py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground"
               />
             </label>

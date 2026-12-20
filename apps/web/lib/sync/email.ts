@@ -45,6 +45,11 @@ export interface SendIrisEmailInput {
   idempotencyKey?: string;
   /** Short Indonesian label for log lines, e.g. "reset password". */
   label: string;
+  /**
+   * Isi dinamis untuk template berpenanda {{body}}, contoh daftar lowongan
+   * digest. Template tanpa penanda menolaknya di IRIS.
+   */
+  bodyText?: string;
 }
 
 /**
@@ -79,6 +84,7 @@ export async function sendIrisEmail(
         template_id: input.templateId,
         recipient: input.email,
         action_url: input.url,
+        ...(input.bodyText ? { body_text: input.bodyText } : {}),
       }),
       signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });

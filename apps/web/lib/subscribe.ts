@@ -40,6 +40,7 @@ export interface Subscriber {
   confirmTokenExpiresAt: Date | null;
   unsubscribeTokenHash: string | null;
   lastDigestWeek: string | null;
+  keywords: string | null;
   lastConfirmSentAt: Date | null;
   createdAt: Date;
   confirmedAt: Date | null;
@@ -73,7 +74,32 @@ export type SendTemplate = (input: {
   url: string;
   idempotencyKey?: string;
   label: string;
+  bodyText?: string;
 }) => Promise<boolean>;
+
+export interface DigestJob {
+  title: string;
+  company: string;
+  description: string;
+  /** Tautan detail di situs ini, atau tautan sumber bila slug tidak ada. */
+  url: string;
+}
+
+/** Daftar lowongan cocok kata kunci untuk badan email, maks 10 baris. */
+export function digestBodyText(
+  jobs: DigestJob[],
+  keywords: string | null,
+): string {
+  const matched = jobs
+    .filter((job) => jobMatchesKeywords(job, keywords))
+    .slice(0, 10);
+  if (matched.length === 0) {
+    return 'Belum ada lowongan baru yang cocok minggu ini. Daftar lengkap tetap bisa dibuka dari tautan di bawah.';
+  }
+  return matched
+    .map((job) => `- ${job.title} di ${job.company}\n  ${job.url}`)
+    .join('\n');
+}
 
 const defaultSend: SendTemplate = (input) => sendIrisEmail(input);
 
@@ -84,6 +110,34 @@ export function normalizeEmail(raw: unknown): string | null {
   if (email.length < 3 || email.length > 254) return null;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return null;
   return email;
+}
+
+/**
+ * Kata kunci alert: maks 5, huruf kecil, dipisah koma.
+ * Kosong berarti semua lowongan baru, perilaku lama.
+ */
+export function normalizeKeywords(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const words = [
+    ...new Set(
+      raw
+        .split(',')
+        .map((w) => w.trim().toLowerCase())
+        .filter((w) => w.length >= 2 && w.length <= 40),
+    ),
+  ].slice(0, 5);
+  return words.length ? words.join(',') : null;
+}
+
+/** Lowongan cocok bila satu kata kunci ada di judul, perusahaan, atau isi. */
+export function jobMatchesKeywords(
+  job: { title: string; company: string; description: string },
+  keywords: string | null,
+): boolean {
+  if (!keywords) return true;
+  const haystack =
+    `${job.title} ${job.company} ${job.description}`.toLowerCase();
+  return keywords.split(',').some((word) => haystack.includes(word));
 }
 
 export function newToken(): string {
@@ -144,6 +198,8 @@ export const CONFIRM_TOKEN_TTL_MS = 48 * 60 * 60_000;
 
 export interface SubscribeDeps {
   store: SubscriberStore;
+  /** Lowongan terbaru untuk badan email digest. Kosong berarti tanpa daftar. */
+  digestJobs?: DigestJob[];
   /** Public origin, no trailing slash, e.g. https://ayokerja.meowlabs.id */
   origin: string;
   send?: SendTemplate;
@@ -158,14 +214,23 @@ export interface SubscribeDeps {
 export async function requestSubscribe(
   rawEmail: unknown,
   deps: SubscribeDeps,
+  rawKeywords?: unknown,
 ): Promise<void> {
   const email = normalizeEmail(rawEmail);
   if (!email) return;
   const now = deps.now ?? new Date();
   const send = deps.send ?? defaultSend;
 
+  const keywords = normalizeKeywords(rawKeywords);
   const existing = await deps.store.findByEmail(email);
-  if (existing?.status === 'confirmed') return;
+  if (existing?.status === 'confirmed') {
+    // Sudah terkonfirmasi: kata kunci boleh diperbarui, tanpa email baru.
+    // Ini hanya mengubah saringan digest pemilik alamat itu sendiri.
+    if (keywords !== null && keywords !== existing.keywords) {
+      await deps.store.update(existing.id, { keywords });
+    }
+    return;
+  }
   // Per-email cooldown: at most one confirm email per address per window, whoever
   // asks. The earlier link stays valid, and the caller still answers generically.
   if (
@@ -183,6 +248,7 @@ export async function requestSubscribe(
       confirmTokenExpiresAt: new Date(now.getTime() + CONFIRM_TOKEN_TTL_MS),
       // Resubscribe revokes the old unsubscribe link.
       unsubscribeTokenHash: null,
+      keywords,
       lastConfirmSentAt: now,
       confirmedAt: null,
     });
@@ -195,6 +261,7 @@ export async function requestSubscribe(
       confirmTokenExpiresAt: new Date(now.getTime() + CONFIRM_TOKEN_TTL_MS),
       unsubscribeTokenHash: null,
       lastDigestWeek: null,
+      keywords,
       lastConfirmSentAt: now,
       createdAt: now,
       confirmedAt: null,
@@ -301,9 +368,12 @@ async function sendDigestInner(deps: SubscribeDeps): Promise<DigestResult> {
     const ok = await send({
       templateId: JOBS_DIGEST_TEMPLATE_ID,
       email: row.email,
-      url: `${deps.origin}/kabar?token=${token}`,
+      url: `${deps.origin}/kabar?token=${token}${
+        row.keywords ? `&kata=${encodeURIComponent(row.keywords)}` : ''
+      }`,
       idempotencyKey: `digest-${week}-${row.id}`,
       label: 'digest lowongan',
+      bodyText: digestBodyText(deps.digestJobs ?? [], row.keywords),
     });
     if (!ok) {
       await deps.store.update(row.id, { lastDigestWeek: previousWeek });
@@ -369,6 +439,11 @@ export function ensureSubscribersTable(db: Database): Promise<void> {
           .then(() =>
             db.execute(
               sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS confirm_token_expires_at timestamptz`,
+            ),
+          )
+          .then(() =>
+            db.execute(
+              sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS keywords text`,
             ),
           ),
       )

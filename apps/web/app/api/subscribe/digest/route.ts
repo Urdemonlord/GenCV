@@ -1,5 +1,7 @@
 import { getDb } from '@/lib/sync/db';
 import { SITE_URL } from '@/lib/seo';
+import { fetchHunterFeed } from '@/lib/cv/hunter-feed';
+import { jobSlug } from '@/lib/cv/hunter';
 import {
   drizzleSubscriberStore,
   isDigestAuthorized,
@@ -27,9 +29,27 @@ export async function POST(request: Request) {
       { status: 503 },
     );
   }
+  const feed = await fetchHunterFeed();
+  const digestJobs = [...(feed?.jobs ?? [])]
+    .sort(
+      (a, b) =>
+        Date.parse(b.datePosted || b.lastChecked) -
+        Date.parse(a.datePosted || a.lastChecked),
+    )
+    .slice(0, 100)
+    .map((job) => {
+      const slug = jobSlug(job);
+      return {
+        title: job.title,
+        company: job.company,
+        description: job.description,
+        url: slug ? `${SITE_URL}/lowongan/${slug}` : job.jobUrl,
+      };
+    });
   const result = await sendDigest({
     store: drizzleSubscriberStore(db),
     origin: SITE_URL,
+    digestJobs,
   });
   return Response.json(result);
 }
