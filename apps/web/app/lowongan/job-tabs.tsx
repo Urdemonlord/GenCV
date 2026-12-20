@@ -62,7 +62,7 @@ export function JobTabs({
           }
           className="min-h-6 bg-transparent outline-none [&>option]:bg-white [&>option]:text-foreground"
         >
-          <option value="relevant">Paling relevan</option>
+          <option value="relevant">Paling nyambung</option>
           <option value="newest">Terbaru</option>
           <option value="title">Nama posisi</option>
         </select>

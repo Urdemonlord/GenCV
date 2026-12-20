@@ -3,7 +3,10 @@ import {
   HUNTER_FEED_URL,
   HUNTER_PORTALS,
   cvTitleForJob,
+  extractSalary,
+  jobSlug,
   parseHunterJobs,
+  salaryLabel,
 } from './hunter';
 
 const job = (overrides: Record<string, unknown> = {}) => ({
@@ -147,5 +150,103 @@ describe('HUNTER_PORTALS', () => {
         HUNTER_PORTALS.find((portal) => portal.name === name)?.status,
       ).toBe('belum');
     }
+  });
+});
+
+describe('gaji dan slug lowongan', () => {
+  it('mengambil gaji terstruktur dari feed', () => {
+    const { jobs } = parseHunterJobs([
+      job({
+        currency: 'USD',
+        interval: 'month',
+        min_amount: 2000,
+        max_amount: 3000,
+      }),
+    ]);
+    expect(jobs[0].salary).toEqual({
+      currency: 'USD',
+      interval: 'month',
+      minAmount: 2000,
+      maxAmount: 3000,
+    });
+    expect(salaryLabel(jobs[0].salary)).toContain('USD');
+  });
+
+  it('mengekstrak gaji eksplisit dari deskripsi', () => {
+    expect(extractSalary('Gaji Rp8.000.000 per bulan.')).toEqual({
+      currency: 'IDR',
+      interval: 'month',
+      minAmount: null,
+      maxAmount: 8_000_000,
+    });
+    expect(extractSalary('Salary USD 2,000-3,000/month.')).toEqual({
+      currency: 'USD',
+      interval: 'month',
+      minAmount: 2000,
+      maxAmount: 3000,
+    });
+  });
+
+  it('menolak anggaran belajar dan pola tanpa periode', () => {
+    expect(
+      extractSalary('Personal learning budget of USD 2,000 per year.'),
+    ).toBeNull();
+    expect(extractSalary('Budget USD 5,000 untuk proyek.')).toBeNull();
+    expect(extractSalary('Gaji menarik sesuai pengalaman.')).toBeNull();
+    expect(
+      extractSalary('USD 2,000 per year learning budget untuk tim.'),
+    ).toBeNull();
+    expect(
+      extractSalary(
+        'Learning budget USD 2,000 per year. Gaji Rp8.000.000 per bulan.',
+      )?.maxAmount,
+    ).toBe(8_000_000);
+  });
+
+  it('gaji terstruktur tidak valid dibuang, min dan max diurutkan', () => {
+    const { jobs } = parseHunterJobs([
+      job({
+        currency: 'IDR',
+        interval: 'month',
+        min_amount: 8_000_000,
+        max_amount: 6_000_000,
+      }),
+      job({
+        job_url: 'https://example.com/jobs/2',
+        currency: 'IDR',
+        interval: 'month',
+        min_amount: -5,
+        max_amount: Number.NaN,
+      }),
+    ]);
+    expect(jobs[0].salary).toEqual({
+      currency: 'IDR',
+      interval: 'month',
+      minAmount: 6_000_000,
+      maxAmount: 8_000_000,
+    });
+    expect(jobs[1].salary).toBeNull();
+  });
+
+  it('slug stabil per sumber', () => {
+    expect(
+      jobSlug({
+        site: 'linkedin',
+        jobUrl: 'https://www.linkedin.com/jobs/view/4503391565/',
+      }),
+    ).toBe('linkedin-4503391565');
+    expect(
+      jobSlug({
+        site: 'jobstreet',
+        jobUrl: 'https://id.jobstreet.com/id/job/96565269',
+      }),
+    ).toBe('jobstreet-96565269');
+    expect(
+      jobSlug({
+        site: 'glints',
+        jobUrl:
+          'https://glints.com/id/opportunities/jobs/abc/123e4567-e89b-12d3-a456-426614174000',
+      }),
+    ).toBe('glints-123e4567-e89b-12d3-a456-426614174000');
   });
 });

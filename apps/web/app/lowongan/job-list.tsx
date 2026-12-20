@@ -12,6 +12,7 @@ import { useJobFeed } from './use-job-feed';
 import { useJobFilters } from './use-job-filters';
 import { useJobScores } from './use-job-scores';
 import { useSavedJobs } from './use-saved-jobs';
+import { useApplications } from './use-applications';
 import {
   PAGE_SIZE,
   type InitialFeed,
@@ -38,11 +39,9 @@ import {
  *   pengalaman hasil perkiraan ini.
  * - Tombol utama "Buat CV & Lamar ↗" (membuat CV dari lowongan, bukan
  *   mengirim lamaran — Ayo Kerja tidak mengirim lamaran) dan "Lihat Detail"
- *   membuka iklan asli di sumbernya, karena halaman detail internal belum
- *   ada.
- * - "Lamaran Saya" adalah panel penjelasan, bukan daftar lamaran: pelacakan
- *   lamaran belum termasuk dalam portal ini (mockup pun menandainya
- *   placeholder).
+ *   membuka halaman detail internal. Lamar tetap di sumber aslinya.
+ * - "Lamaran Saya" menampilkan lowongan berstatus lamaran atau tersimpan.
+ *   Status disimpan di perangkat ini.
  *
  * "Tersimpan" disimpan di perangkat ini (localStorage), seperti CV — bukan
  * di akun, jadi tidak butuh login dan tidak hilang saat keluar.
@@ -73,6 +72,7 @@ export function JobList({
   const { scores, bestMatch } = useJobScores(feed.jobs, baseCv.baseDoc);
   const match = { ...baseCv, scores, bestMatch };
   const savedJobs = useSavedJobs();
+  const applications = useApplications();
   const createCv = useCreateCv({
     syncConfigured,
     baseId: baseCv.baseId,
@@ -107,6 +107,8 @@ export function JobList({
           typeFilter: filters.typeFilter,
           experienceFilter: filters.experienceFilter,
           sourceFilter: filters.sourceFilter,
+          salaryFilter: filters.salaryFilter,
+          tracked: new Set(applications.applications.keys()),
           tab: filters.tab,
           sort: filters.sort,
           variant,
@@ -122,6 +124,8 @@ export function JobList({
       filters.typeFilter,
       filters.experienceFilter,
       filters.sourceFilter,
+      filters.salaryFilter,
+      applications.applications,
       filters.tab,
       filters.sort,
       scores,
@@ -147,6 +151,12 @@ export function JobList({
             <JobSidebar
               filters={filters}
               savedCount={savedJobs.saved.size}
+              applicationsCount={
+                new Set([
+                  ...applications.applications.keys(),
+                  ...savedJobs.saved,
+                ]).size
+              }
               sourceCounts={sourceCounts}
             />
             <JobResults
@@ -154,6 +164,7 @@ export function JobList({
               filters={filters}
               match={match}
               savedJobs={savedJobs}
+              applications={applications}
               tabCounts={tabCounts}
               visibleJobs={visibleJobs}
               shownJobs={shownJobs}
