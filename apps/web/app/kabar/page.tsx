@@ -68,12 +68,23 @@ export default async function KabarPage({
                     <CompanyLogo job={job} />
                     <div className="min-w-0">
                       <h2 className="text-[17px] font-black leading-[1.2]">
-                        <Link
-                          href={slug ? `/lowongan/${slug}` : job.jobUrl}
-                          className="inline-block min-h-6 py-0.5 hover:underline"
-                        >
-                          {job.title}
-                        </Link>
+                        {slug ? (
+                          <Link
+                            href={`/lowongan/${slug}`}
+                            className="inline-block min-h-6 py-0.5 hover:underline"
+                          >
+                            {job.title}
+                          </Link>
+                        ) : (
+                          <a
+                            href={job.jobUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-block min-h-6 py-0.5 hover:underline"
+                          >
+                            {job.title}
+                          </a>
+                        )}
                       </h2>
                       <p className="mt-1 text-[13px] font-bold text-foreground-soft">
                         {job.company}
