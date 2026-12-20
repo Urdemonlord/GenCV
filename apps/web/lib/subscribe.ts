@@ -97,9 +97,15 @@ export function digestBodyText(
   if (matched.length === 0) {
     return 'Belum ada lowongan baru yang cocok minggu ini. Daftar lengkap tetap bisa dibuka dari tautan di bawah.';
   }
-  return matched
-    .map((job) => `- ${job.title} di ${job.company}\n  ${job.url}`)
-    .join('\n');
+  const lines: string[] = [];
+  let length = 0;
+  for (const job of matched) {
+    const line = `- ${job.title} di ${job.company}\n  ${job.url}`;
+    if (length + line.length > 5500) break;
+    lines.push(line);
+    length += line.length + 1;
+  }
+  return lines.join('\n');
 }
 
 const defaultSend: SendTemplate = (input) => sendIrisEmail(input);
@@ -227,7 +233,12 @@ export async function requestSubscribe(
   if (existing?.status === 'confirmed') {
     // Kata kunci baru butuh bukti kepemilikan: simpan sebagai pending dan
     // kirim email konfirmasi. Kata kunci lama tetap berlaku sampai klik.
-    if (keywords === null || keywords === existing.keywords) return;
+    const clearing =
+      typeof rawKeywords === 'string' &&
+      rawKeywords.trim() === '' &&
+      existing.keywords !== null;
+    if (!clearing && (keywords === null || keywords === existing.keywords))
+      return;
     if (
       existing.lastConfirmSentAt &&
       now.getTime() - existing.lastConfirmSentAt.getTime() < CONFIRM_COOLDOWN_MS
@@ -236,7 +247,7 @@ export async function requestSubscribe(
     }
     const token = newToken();
     await deps.store.update(existing.id, {
-      pendingKeywords: keywords,
+      pendingKeywords: clearing ? '' : keywords,
       confirmTokenHash: hashToken(token),
       confirmTokenExpiresAt: new Date(now.getTime() + CONFIRM_TOKEN_TTL_MS),
       lastConfirmSentAt: now,
@@ -325,7 +336,10 @@ export async function confirmSubscribe(
     confirmTokenExpiresAt: null,
     confirmedAt: row.confirmedAt ?? now,
     ...(row.pendingKeywords !== null
-      ? { keywords: row.pendingKeywords, pendingKeywords: null }
+      ? {
+          keywords: row.pendingKeywords === '' ? null : row.pendingKeywords,
+          pendingKeywords: null,
+        }
       : {}),
   });
   return true;

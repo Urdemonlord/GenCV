@@ -76,7 +76,24 @@ export function loadTracking(): JobTrackingEntry[] {
   return mergeTracking(entries, [...legacy.values()]);
 }
 
-export function saveTracking(entries: JobTrackingEntry[]): void {
+const TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+
+/** Buang tombstone tua supaya batch sinkron tidak tumbuh tanpa batas. */
+export function pruneTracking(
+  entries: JobTrackingEntry[],
+  now: number = Date.now(),
+): JobTrackingEntry[] {
+  return entries.filter(
+    (entry) =>
+      entry.status !== null ||
+      entry.saved ||
+      Math.max(entry.statusUpdatedAt, entry.savedUpdatedAt) >
+        now - TOMBSTONE_TTL_MS,
+  );
+}
+
+export function saveTracking(rawEntries: JobTrackingEntry[]): void {
+  const entries = pruneTracking(rawEntries);
   try {
     localStorage.setItem(TRACKING_KEY, JSON.stringify(entries));
     const applications: Record<string, string> = {};
@@ -146,7 +163,7 @@ export function syncTracking(): Promise<void> {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({
-            entries: sameAccount ? loadTracking() : [],
+            entries: sameAccount ? loadTracking().slice(-1000) : [],
           }),
         });
         if (!response.ok) return;
