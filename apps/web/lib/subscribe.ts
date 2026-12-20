@@ -21,7 +21,8 @@ import {
  * confirmed, or invalid mail delivery is down. Only a confirmed address receives the
  * digest. Tokens are random, only their SHA-256 hashes are stored, and every digest
  * mints a fresh unsubscribe token, so an old digest link stops working once a newer
- * digest is sent.
+ * digest is sent. The digest link opens /kabar with the newest jobs and a
+ * berhenti berlangganan button carrying the same token.
  *
  * IRIS templates carry exactly one action URL. The confirm email points at the confirm
  * endpoint. The digest points at the unsubscribe landing page, which offers both
@@ -300,7 +301,7 @@ async function sendDigestInner(deps: SubscribeDeps): Promise<DigestResult> {
     const ok = await send({
       templateId: JOBS_DIGEST_TEMPLATE_ID,
       email: row.email,
-      url: `${deps.origin}/berhenti-berlangganan?token=${token}`,
+      url: `${deps.origin}/kabar?token=${token}`,
       idempotencyKey: `digest-${week}-${row.id}`,
       label: 'digest lowongan',
     });

@@ -219,7 +219,7 @@ describe('confirm and unsubscribe flow', () => {
     });
     const token =
       new URL(send.mock.calls[0][0].url).searchParams.get('token') ?? '';
-    expect(send.mock.calls[0][0].url).toContain('/berhenti-berlangganan');
+    expect(send.mock.calls[0][0].url).toContain('/kabar?token=');
 
     await expect(
       unsubscribe('token-salah', { store, origin: ORIGIN }),
@@ -245,6 +245,7 @@ describe('sendDigest', () => {
     expect(first).toEqual({ week: '2026-W51', sent: 2, skipped: 0, failed: 0 });
     expect(send.mock.calls[0][0].templateId).toBe('jobs.digest');
     expect(send.mock.calls[0][0].idempotencyKey).toBe('digest-2026-W51-sub-1');
+    expect(send.mock.calls[0][0].url).toContain('/kabar?token=');
 
     const second = await sendDigest({ store, origin: ORIGIN, send, now });
     expect(second).toEqual({

@@ -10,10 +10,17 @@ import {
   MapPin,
 } from 'lucide-react';
 import { buttonVariants } from '@/components/ds';
-import { parseCheckedDate, type HunterJob } from '@/lib/cv/hunter';
+import {
+  jobSlug,
+  parseCheckedDate,
+  salaryLabel,
+  type HunterJob,
+} from '@/lib/cv/hunter';
+import { APPLICATION_STATUSES, type ApplicationStatus } from './applications';
 import type { KeywordMatch } from '@/lib/cv/analysis/keywords';
 import { cn } from '@/lib/cn';
 import {
+  formatCheckedDate,
   isRemoteJob,
   normalizedType,
   siteName,
@@ -21,6 +28,7 @@ import {
 } from './job-meta';
 
 export {
+  formatCheckedDate,
   isRemoteJob,
   normalizedType,
   siteName,
@@ -135,33 +143,6 @@ export function relativePosted(datePosted: string): string | null {
   return `${Math.floor(days / 7)} minggu lalu`;
 }
 
-const MONTHS_ID = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'Mei',
-  'Jun',
-  'Jul',
-  'Agu',
-  'Sep',
-  'Okt',
-  'Nov',
-  'Des',
-];
-
-/**
- * Tanggal cek terakhir dalam format Indonesia pendek ("18 Des 2026").
- * Diurai dari string YYYY-MM-DD langsung, tanpa Date, supaya tidak bergeser
- * karena zona waktu. Null bila kosong atau tidak valid: elemennya lalu
- * disembunyikan, kesegaran tidak pernah dikarang.
- */
-export function formatCheckedDate(lastChecked: string): string | null {
-  const parsed = parseCheckedDate(lastChecked);
-  if (!parsed) return null;
-  return `${parsed.day} ${MONTHS_ID[parsed.month - 1]} ${parsed.year}`;
-}
-
 // Aksi kartu: Button variant accent / brand-outline, versi ringkas.
 const btnCardAccent = cn(
   buttonVariants({ variant: 'accent', size: null }),
@@ -191,6 +172,7 @@ export function JobCard({
   match,
   onCreateCv,
   saved,
+  application,
   headingLevel: Heading = 'h2',
 }: {
   job: HunterJob;
@@ -199,12 +181,19 @@ export function JobCard({
   match?: KeywordMatch;
   onCreateCv: (job: HunterJob) => void;
   saved?: { isSaved: boolean; onToggle: () => void };
+  application?: {
+    status: ApplicationStatus | '';
+    onChange: (status: ApplicationStatus | '') => void;
+  };
   headingLevel?: 'h2' | 'h3';
 }) {
   const type = normalizedType(job);
   const exp = experienceText(job);
   const posted = relativePosted(job.datePosted);
   const checked = formatCheckedDate(job.lastChecked);
+  const salary = salaryLabel(job.salary);
+  const slug = jobSlug(job);
+  const detailHref = slug ? `/lowongan/${slug}` : job.jobUrl;
   const notes = [
     job.flagDemoLike ? 'Perlu dicek — mirip lowongan demo' : null,
     !job.description ? 'Deskripsi belum ada — tempel di editor' : null,
@@ -216,9 +205,7 @@ export function JobCard({
       <div className="min-w-0">
         <Heading className="text-[17px] font-black leading-[1.2] tracking-[-0.025em]">
           <a
-            href={job.jobUrl}
-            target="_blank"
-            rel="noreferrer"
+            href={detailHref}
             className="inline-block min-h-6 py-0.5 hover:underline"
           >
             {job.title}
@@ -265,6 +252,9 @@ export function JobCard({
             <BadgeCheck className="size-3" aria-hidden="true" />
             Dicek masih buka · {checked}
           </p>
+        )}
+        {salary && (
+          <p className="mt-1 text-xs font-black text-primary">{salary}</p>
         )}
         {notes.length > 0 && (
           <p className="mt-1 text-xs text-muted-foreground/80">
@@ -334,6 +324,25 @@ export function JobCard({
             />
           </button>
         )}
+        {application && (
+          <label className="flex w-full items-center gap-2 text-xs font-bold text-foreground-soft lg:w-auto">
+            Status lamaran
+            <select
+              value={application.status}
+              onChange={(e) =>
+                application.onChange(e.target.value as ApplicationStatus | '')
+              }
+              className="min-h-6 rounded-lg border border-border bg-white px-2 py-1.5 text-xs font-bold text-foreground"
+            >
+              <option value="">Belum dilacak</option>
+              {APPLICATION_STATUSES.map((status) => (
+                <option key={status.id} value={status.id}>
+                  {status.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="flex w-full flex-wrap gap-2 lg:w-auto">
           <button
             type="button"
@@ -346,9 +355,7 @@ export function JobCard({
             Buat CV &amp; Lamar ↗
           </button>
           <a
-            href={job.jobUrl}
-            target="_blank"
-            rel="noreferrer"
+            href={detailHref}
             className={cn(btnCardOutline, 'flex-1 lg:flex-none')}
           >
             Lihat Detail

@@ -23,6 +23,15 @@ export interface HunterJob {
   jobUrl: string;
   description: string;
   flagDemoLike: boolean;
+  /** Gaji terstruktur dari feed, atau hasil ekstraksi konservatif dari deskripsi. Null bila tidak jelas. */
+  salary: JobSalary | null;
+}
+
+export interface JobSalary {
+  currency: string;
+  interval: 'hour' | 'week' | 'month' | 'year';
+  minAmount: number | null;
+  maxAmount: number | null;
 }
 
 export interface HunterParseResult {
@@ -90,6 +99,107 @@ const asHttpUrl = (value: unknown): string => {
   return url.startsWith('https://') || url.startsWith('http://') ? url : '';
 };
 
+const SALARY_PERIOD: Record<string, JobSalary['interval']> = {
+  hour: 'hour',
+  jam: 'hour',
+  week: 'week',
+  minggu: 'week',
+  month: 'month',
+  bulan: 'month',
+  year: 'year',
+  tahun: 'year',
+};
+
+function parseAmount(raw: string): number | null {
+  const cleaned = raw.replace(/\s/g, '');
+  // 3.000.000 dan 3,000,000 adalah ribuan. 2.500 juga ribuan dalam konteks gaji.
+  const normalized = cleaned
+    .replace(/\.(?=\d{3}\b)/g, '')
+    .replace(/,(?=\d{3}\b)/g, '');
+  const value = Number(normalized.replace(',', '.'));
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
+ * Ekstraksi gaji konservatif dari deskripsi: hanya pola mata uang eksplisit
+ * plus angka plus periode eksplisit. Anggaran belajar dan tunjangan ditolak.
+ * Pola ambigu mengembalikan null, gaji tidak pernah dikarang.
+ */
+export function extractSalary(description: string): JobSalary | null {
+  const pattern =
+    /\b(USD|IDR|EUR|CAD|SGD|AUD|GBP|Rp\.?)(\s*)([\d][\d.,]*)\s*(?:[-\u2013\u2014]|to|sampai)?\s*([\d][\d.,]*)?\s*(?:\/|per\s+|a\s+)(hour|jam|week|minggu|month|bulan|year|tahun)\b/i;
+  const match = pattern.exec(description);
+  if (!match) return null;
+  const before = description.slice(Math.max(0, match.index - 60), match.index);
+  if (/budget|anggaran|allowance|tunjangan|learning/i.test(before)) return null;
+  const first = parseAmount(match[3]);
+  const second = match[4] ? parseAmount(match[4]) : null;
+  if (first === null) return null;
+  const currency = /^rp/i.test(match[1]) ? 'IDR' : match[1].toUpperCase();
+  return {
+    currency,
+    interval: SALARY_PERIOD[match[5].toLowerCase()],
+    minAmount: second !== null ? Math.min(first, second) : null,
+    maxAmount: second !== null ? Math.max(first, second) : first,
+  };
+}
+
+function structuredSalary(record: Record<string, unknown>): JobSalary | null {
+  const currency = asText(record.currency).toUpperCase();
+  const interval = asText(record.interval).toLowerCase();
+  const min = typeof record.min_amount === 'number' ? record.min_amount : null;
+  const max = typeof record.max_amount === 'number' ? record.max_amount : null;
+  if (
+    !currency ||
+    !(interval in SALARY_PERIOD) ||
+    (min === null && max === null)
+  )
+    return null;
+  return {
+    currency,
+    interval: SALARY_PERIOD[interval],
+    minAmount: min,
+    maxAmount: max,
+  };
+}
+
+const INTERVAL_LABEL: Record<JobSalary['interval'], string> = {
+  hour: 'jam',
+  week: 'minggu',
+  month: 'bulan',
+  year: 'tahun',
+};
+
+/** Label gaji untuk kartu dan halaman detail. Null bila gaji tidak diketahui. */
+export function salaryLabel(salary: JobSalary | null): string | null {
+  if (!salary) return null;
+  const fmt = (n: number) => n.toLocaleString('id-ID');
+  const range =
+    salary.minAmount !== null && salary.maxAmount !== null
+      ? `${fmt(salary.minAmount)} sampai ${fmt(salary.maxAmount)}`
+      : fmt((salary.maxAmount ?? salary.minAmount) as number);
+  return `${salary.currency} ${range} per ${INTERVAL_LABEL[salary.interval]}`;
+}
+
+/**
+ * ID stabil lowongan untuk URL /lowongan/[id]: angka LinkedIn dan JobStreet,
+ * UUID Glints, dengan awalan sumber supaya tidak bentrok antar sumber.
+ */
+export function jobSlug(
+  job: Pick<HunterJob, 'site' | 'jobUrl'>,
+): string | null {
+  const site = job.site.toLowerCase();
+  const uuid = job.jobUrl.match(
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i,
+  );
+  if (uuid) return `${site}-${uuid[0].toLowerCase()}`;
+  const numeric = job.jobUrl.match(/(\d{5,})(?:\/?(?:\?.*)?)?$/);
+  if (numeric) return `${site}-${numeric[1]}`;
+  const view = job.jobUrl.match(/jobs\/view\/(\d+)/);
+  if (view) return `${site}-${view[1]}`;
+  return null;
+}
+
 export function parseHunterJobs(parsed: unknown): HunterParseResult {
   if (!Array.isArray(parsed)) return { jobs: [], skipped: 0 };
   const seen = new Set<string>();
@@ -126,6 +236,8 @@ export function parseHunterJobs(parsed: unknown): HunterParseResult {
       description: asText(record.description).slice(0, MAX_DESCRIPTION_CHARS),
       flagDemoLike:
         record.flag_demo_like === true || record.flagDemoLike === true,
+      salary:
+        structuredSalary(record) ?? extractSalary(asText(record.description)),
     });
   }
   return { jobs, skipped };

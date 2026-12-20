@@ -76,36 +76,6 @@ export function JobFeedFailed({
   );
 }
 
-/**
- * "Lamaran Saya" adalah panel penjelasan, bukan daftar lamaran: pelacakan
- * lamaran belum termasuk dalam portal ini (mockup pun menandainya
- * placeholder).
- */
-export function JobApplicationsPanel({
-  onShowSaved,
-}: {
-  onShowSaved: () => void;
-}) {
-  return (
-    <div className="mt-6 rounded-2xl bg-white p-8 text-center text-muted-foreground">
-      <h2 className="text-lg font-bold text-foreground">
-        Lamaran Saya belum tersedia
-      </h2>
-      <p className="mx-auto mt-2 max-w-md text-sm">
-        Pelacakan lamaran belum termasuk dalam portal ini. Lowongan yang kamu
-        simpan ada di Tersimpan.
-      </p>
-      <button
-        type="button"
-        onClick={onShowSaved}
-        className={`${btnPrimary} mt-5`}
-      >
-        Lihat Tersimpan
-      </button>
-    </div>
-  );
-}
-
 /** Banner ajakan melengkapi CV, tampil di atas grid hasil bila belum ada kecocokan. */
 export function JobMatchBanner({ match }: { match: JobMatch }) {
   if (match.baseId === null || (match.baseDoc && match.bestMatch)) return null;
@@ -148,20 +118,24 @@ export function JobEmptyResults({
   return (
     <div className="mt-6 rounded-2xl bg-white p-[42px_18px] text-center text-muted-foreground">
       <h2 className="text-lg font-bold text-foreground">
-        {view === 'saved'
-          ? 'Belum ada lowongan tersimpan'
-          : view === 'recommended'
-            ? 'Belum ada rekomendasi'
-            : 'Belum ada lowongan yang cocok.'}
+        {view === 'applications'
+          ? 'Belum ada lamaran dilacak'
+          : view === 'saved'
+            ? 'Belum ada lowongan tersimpan'
+            : view === 'recommended'
+              ? 'Belum ada rekomendasi'
+              : 'Belum ada lowongan yang cocok.'}
       </h2>
       <p className="mx-auto mt-2 max-w-md text-sm">
-        {view === 'saved'
-          ? 'Ketuk ikon bookmark di kartu lowongan untuk menyimpannya di perangkat ini.'
-          : view === 'recommended' && !hasBaseDoc
-            ? 'Lengkapi profil dan CV untuk melihat kecocokan pekerjaan.'
-            : view === 'recommended'
-              ? 'Belum ada kata kunci lowongan yang dikenali dari CV dasarmu. Tempel deskripsi lengkap di editor untuk skor Job Match penuh.'
-              : 'Coba ubah kata kunci atau hapus beberapa filter.'}
+        {view === 'applications'
+          ? 'Pilih status lamaran di kartu lowongan. Statusnya tersimpan di perangkat ini.'
+          : view === 'saved'
+            ? 'Ketuk ikon bookmark di kartu lowongan untuk menyimpannya di perangkat ini.'
+            : view === 'recommended' && !hasBaseDoc
+              ? 'Lengkapi profil dan CV untuk melihat kecocokan pekerjaan.'
+              : view === 'recommended'
+                ? 'Belum ada kata kunci lowongan yang dikenali dari CV dasarmu. Tempel deskripsi lengkap di editor untuk skor Job Match penuh.'
+                : 'Coba ubah kata kunci atau hapus beberapa filter.'}
       </p>
       <div className="mt-5 flex justify-center">
         {view === 'saved' ? (

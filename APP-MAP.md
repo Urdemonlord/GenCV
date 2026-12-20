@@ -1,6 +1,6 @@
 # APP-MAP: Ayo Kerja
 
-Dibuat ulang: 19 Desember 2026, dari checkout saat ini `~/gencv-bun` (apps/web), pohon sama dengan main `440a5ae`.
+Diperbarui: 21 Desember 2026, lima fitur lowongan.
 Tujuan: agent langsung membuka file pemilik layar, tanpa menebak dari nama folder.
 Aturan: agent yang mengubah, menambah, atau menghapus layar UI wajib memperbarui peta ini pada commit yang sama, supaya peta tidak basi.
 
@@ -11,6 +11,8 @@ Aturan: agent yang mengubah, menambah, atau menghapus layar UI wajib memperbarui
 | `/` Beranda                   | Hero, fitur, template, cara kerja, FAQ, Mulai gratis                               | `apps/web/app/page.tsx`                       |
 | `/lowongan` Jelajahi Lowongan | Feed lowongan, filter, kartu lowongan, badge dicek masih buka, form kabar lowongan | `apps/web/app/lowongan/page.tsx`              |
 | `/lowongan/remote`            | Lowongan remote saja                                                               | `apps/web/app/lowongan/remote/page.tsx`       |
+| `/lowongan/[id]`              | Detail satu lowongan, bisa dibagikan, kecocokan CV terbaru                         | `apps/web/app/lowongan/[id]/page.tsx`         |
+| `/kabar`                      | Sepuluh lowongan terbaru minggu ini, tujuan tautan email mingguan                  | `apps/web/app/kabar/page.tsx`                 |
 | `/editor` Editor CV           | Form seksi CV, pratinjau, analisis, skor kecocokan, export                         | `apps/web/app/editor/page.tsx`                |
 | `/dashboard` CV saya          | Daftar CV, panel sinkron                                                           | `apps/web/app/dashboard/page.tsx`             |
 | `/profil` Profil              | Akun, sesi, keluar                                                                 | `apps/web/app/profil/page.tsx`                |
@@ -33,7 +35,7 @@ Aturan: agent yang mengubah, menambah, atau menghapus layar UI wajib memperbarui
 
 - Kerangka global, header, footer, beacon kunjungan: `apps/web/app/layout.tsx`, `apps/web/app/components/landing/site-header.tsx`, `apps/web/app/components/view-beacon.tsx`.
 - Beranda: `apps/web/app/components/landing/hero.tsx`, `apps/web/app/components/landing/features.tsx`, `apps/web/app/components/landing/sections.tsx`, `apps/web/app/components/landing/page-hero.tsx`.
-- Lowongan: daftar `apps/web/app/lowongan/job-list.tsx`, kartu `apps/web/app/lowongan/job-card.tsx`, filter `apps/web/app/lowongan/job-filters.ts`, ambil feed `apps/web/app/lowongan/use-job-feed.ts`, skor `apps/web/app/lowongan/use-job-scores.ts`, simpan `apps/web/app/lowongan/use-saved-jobs.ts`, form langganan `apps/web/app/lowongan/subscribe-form.tsx`, data awal server `apps/web/app/lowongan/initial-feed.ts`.
+- Lowongan: daftar `apps/web/app/lowongan/job-list.tsx`, kartu `apps/web/app/lowongan/job-card.tsx`, filter `apps/web/app/lowongan/job-filters.ts`, ambil feed `apps/web/app/lowongan/use-job-feed.ts`, skor `apps/web/app/lowongan/use-job-scores.ts`, simpan `apps/web/app/lowongan/use-saved-jobs.ts`, form langganan `apps/web/app/lowongan/subscribe-form.tsx`, data awal server `apps/web/app/lowongan/initial-feed.ts`, status lamaran `apps/web/app/lowongan/applications.ts` dan `apps/web/app/lowongan/use-applications.ts`, kecocokan detail `apps/web/app/lowongan/[id]/detail-match.tsx`.
 - Editor: shell `apps/web/app/editor/_components/editor-shell.tsx`, panel analisis `apps/web/app/editor/_components/analysis-panel.tsx`, pratinjau `apps/web/app/editor/_components/preview-panel.tsx`, menu export `apps/web/app/editor/_components/export-menu.tsx`, status simpan `apps/web/app/editor/_components/save-status.tsx`.
 - Dashboard: daftar CV `apps/web/app/dashboard/cv-list.tsx`, panel sinkron `apps/web/app/dashboard/sync-panel.tsx`.
 - Profil: `apps/web/app/profil/profil-akun.tsx`. Masuk: `apps/web/app/masuk/auth-form.tsx`. Lupa password: `apps/web/app/lupa-password/lupa-password-form.tsx`. Atur ulang: `apps/web/app/atur-ulang-password/atur-ulang-password-form.tsx`.

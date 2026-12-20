@@ -1,4 +1,4 @@
-import type { HunterJob } from '@/lib/cv/hunter';
+import { parseCheckedDate, type HunterJob } from '@/lib/cv/hunter';
 
 /**
  * Helper murni tentang lowongan (nama sumber, tipe, remote). Dipisah dari
@@ -45,4 +45,29 @@ export function normalizedType(job: HunterJob): JobType | null {
 
 export function isRemoteJob(job: HunterJob): boolean {
   return job.isRemote || /remote|jarak jauh/i.test(job.location ?? '');
+}
+
+const MONTHS_ID = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+/**
+ * Tanggal cek terakhir format Indonesia pendek. Di modul netral ini supaya
+ * halaman server (detail, kabar) dan kartu client memakai aturan yang sama.
+ */
+export function formatCheckedDate(lastChecked: string): string | null {
+  const parsed = parseCheckedDate(lastChecked);
+  if (!parsed) return null;
+  return `${parsed.day} ${MONTHS_ID[parsed.month - 1]} ${parsed.year}`;
 }

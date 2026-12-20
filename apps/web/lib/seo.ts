@@ -3,7 +3,9 @@ import type { Metadata } from 'next';
 /** Canonical origin: explicit setting, else the Vercel production domain, else local dev. */
 export const SITE_URL = (
   process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : '') ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : '') ||
   'http://localhost:3000'
 ).replace(/\/$/, '');
 
@@ -17,10 +19,21 @@ export const OPERATOR = 'Meowlabs';
  * the layout's, so declaring `types` only in the layout is silently discarded by any page that
  * sets `canonical`. Every place that builds `alternates` must spread this in.
  */
-export const FEED_ALTERNATES = { types: { 'application/rss+xml': '/feed.xml' } } as const;
+export const FEED_ALTERNATES = {
+  types: { 'application/rss+xml': '/feed.xml' },
+} as const;
 
 /** Public pages listed in the sitemap; private workspace pages are never indexed. */
-export const PUBLIC_PATHS = ['/', '/lowongan', '/lowongan/remote', '/templates', '/artikel', '/privasi', '/syarat'] as const;
+export const PUBLIC_PATHS = [
+  '/',
+  '/lowongan',
+  '/lowongan/remote',
+  '/kabar',
+  '/templates',
+  '/artikel',
+  '/privasi',
+  '/syarat',
+] as const;
 
 /** The one-line promise, reused by the layout metadata and the structured data below. */
 export const SITE_DESCRIPTION =
@@ -52,7 +65,11 @@ export function landingStructuredData() {
     name: 'Ayo Kerja',
     url: SITE_URL,
     logo: `${SITE_URL}/icon-512.png`,
-    parentOrganization: { '@type': 'Organization', name: OPERATOR, url: 'https://www.meowlabs.id' },
+    parentOrganization: {
+      '@type': 'Organization',
+      name: OPERATOR,
+      url: 'https://www.meowlabs.id',
+    },
     email: CONTACT_EMAIL,
     contactPoint: {
       '@type': 'ContactPoint',
@@ -106,7 +123,10 @@ export function landingStructuredData() {
     ],
   };
 
-  return { '@context': 'https://schema.org', '@graph': [organization, application, howTo] };
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [organization, application, howTo],
+  };
 }
 
 /**
@@ -191,7 +211,14 @@ export function pageMetadata({
     title,
     description,
     alternates: { canonical: path, ...FEED_ALTERNATES },
-    openGraph: { title: fullTitle, description, url: path, type: 'website', locale: 'id_ID', siteName: 'Ayo Kerja' },
+    openGraph: {
+      title: fullTitle,
+      description,
+      url: path,
+      type: 'website',
+      locale: 'id_ID',
+      siteName: 'Ayo Kerja',
+    },
     twitter: { card: 'summary_large_image', title: fullTitle, description },
     robots: index ? undefined : { index: false, follow: false },
   };

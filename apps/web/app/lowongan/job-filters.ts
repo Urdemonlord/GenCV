@@ -102,6 +102,18 @@ export function countSources(
   return [...counts.entries()].sort((a, b) => b[1] - a[1]);
 }
 
+/**
+ * Gaji bulanan IDR minimal: hanya gaji IDR per bulan yang dibandingkan.
+ * Mata uang lain tidak dikonversi, supaya tidak ada kurs karangan.
+ */
+export function salaryAtLeastIdr(job: HunterJob, minimum: number): boolean {
+  const salary = job.salary;
+  if (!salary || salary.currency !== 'IDR' || salary.interval !== 'month')
+    return false;
+  const top = salary.maxAmount ?? salary.minAmount;
+  return top !== null && top >= minimum;
+}
+
 export interface JobFilterInput {
   view: View;
   saved: Set<string>;
@@ -110,6 +122,9 @@ export interface JobFilterInput {
   typeFilter: string;
   experienceFilter: string;
   sourceFilter: string;
+  salaryFilter?: string;
+  /** URL lowongan yang dilacak statusnya, untuk view Lamaran Saya. */
+  tracked?: Set<string>;
   tab: Tab;
   sort: Sort;
   /** Halaman remote hanya menampilkan lowongan remote, tab apa pun. */
@@ -128,7 +143,11 @@ export function filterAndSortJobs(
   const q = input.query.trim().toLowerCase();
   const list = jobs.filter((job) => {
     if (input.variant === 'remote' && !isRemoteJob(job)) return false;
-    if (input.view === 'applications') return false;
+    if (
+      input.view === 'applications' &&
+      !(input.tracked?.has(job.jobUrl) || input.saved.has(job.jobUrl))
+    )
+      return false;
     if (input.view === 'saved' && !input.saved.has(job.jobUrl)) return false;
     if (
       input.view === 'recommended' &&
@@ -160,6 +179,11 @@ export function filterAndSortJobs(
     )
       return false;
     if (input.sourceFilter && job.site.toLowerCase() !== input.sourceFilter)
+      return false;
+    if (input.salaryFilter === 'ada' && !job.salary) return false;
+    if (input.salaryFilter === 'idr5' && !salaryAtLeastIdr(job, 5_000_000))
+      return false;
+    if (input.salaryFilter === 'idr10' && !salaryAtLeastIdr(job, 10_000_000))
       return false;
     if (!tabMatches(job, input.tab)) return false;
     return true;

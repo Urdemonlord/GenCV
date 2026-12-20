@@ -5,7 +5,6 @@ import { JobCard } from './job-card';
 import { JobTabs } from './job-tabs';
 import { JobResultsHeader } from './job-results-header';
 import {
-  JobApplicationsPanel,
   JobEmptyResults,
   JobFeedFailed,
   JobLoadingSkeleton,
@@ -28,6 +27,7 @@ export function JobResults({
   filters,
   match,
   savedJobs,
+  applications,
   tabCounts,
   visibleJobs,
   shownJobs,
@@ -38,6 +38,13 @@ export function JobResults({
   filters: JobFilters;
   match: JobMatch;
   savedJobs: SavedJobs;
+  applications: {
+    applications: Map<string, import('./applications').ApplicationStatus>;
+    setStatus: (
+      jobUrl: string,
+      status: import('./applications').ApplicationStatus | '',
+    ) => void;
+  };
   tabCounts: Record<Tab, number>;
   visibleJobs: HunterJob[];
   shownJobs: HunterJob[];
@@ -59,8 +66,6 @@ export function JobResults({
             loadFeed={feed.loadFeed}
           />
         )
-      ) : filters.view === 'applications' ? (
-        <JobApplicationsPanel onShowSaved={() => filters.setView('saved')} />
       ) : (
         <>
           <JobResultsHeader
@@ -120,6 +125,11 @@ export function JobResults({
                     saved={{
                       isSaved: savedJobs.saved.has(job.jobUrl),
                       onToggle: () => savedJobs.toggleSaved(job.jobUrl),
+                    }}
+                    application={{
+                      status: applications.applications.get(job.jobUrl) ?? '',
+                      onChange: (status) =>
+                        applications.setStatus(job.jobUrl, status),
                     }}
                   />
                 ))}

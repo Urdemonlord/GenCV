@@ -31,6 +31,7 @@ function job(overrides: Partial<HunterJob> = {}): HunterJob {
     jobUrl: 'https://example.com/jobs/1',
     description: '',
     flagDemoLike: false,
+    salary: null,
     ...overrides,
   };
 }
@@ -328,5 +329,56 @@ describe('variant remote', () => {
     expect(countTabs(jobs, 'remote').all).toBe(1);
     expect(countTabs(jobs).all).toBe(2);
     expect(countSources(jobs, 'remote')).toEqual([['LinkedIn', 1]]);
+  });
+});
+
+describe('filter gaji dan lamaran', () => {
+  const bergaji = job({
+    jobUrl: 'https://example.com/jobs/gaji',
+    salary: {
+      currency: 'IDR',
+      interval: 'month',
+      minAmount: 6_000_000,
+      maxAmount: 8_000_000,
+    },
+  });
+  const tanpa = job({ jobUrl: 'https://example.com/jobs/tanpa' });
+
+  it('filter ada gaji hanya meloloskan yang bergaji', () => {
+    const hasil = filterAndSortJobs(
+      [bergaji, tanpa],
+      { ...BASE_INPUT, salaryFilter: 'ada' },
+      new Map(),
+    );
+    expect(hasil.map((j) => j.jobUrl)).toEqual([bergaji.jobUrl]);
+  });
+
+  it('filter IDR 5 juta memakai batas atas gaji bulanan IDR', () => {
+    const hasil = filterAndSortJobs(
+      [bergaji, tanpa],
+      { ...BASE_INPUT, salaryFilter: 'idr5' },
+      new Map(),
+    );
+    expect(hasil).toHaveLength(1);
+    const hasil10 = filterAndSortJobs(
+      [bergaji],
+      { ...BASE_INPUT, salaryFilter: 'idr10' },
+      new Map(),
+    );
+    expect(hasil10).toHaveLength(0);
+  });
+
+  it('view lamaran menampilkan yang dilacak dan yang tersimpan', () => {
+    const hasil = filterAndSortJobs(
+      [bergaji, tanpa],
+      {
+        ...BASE_INPUT,
+        view: 'applications',
+        tracked: new Set([bergaji.jobUrl]),
+        saved: new Set([tanpa.jobUrl]),
+      },
+      new Map(),
+    );
+    expect(hasil).toHaveLength(2);
   });
 });

@@ -18,6 +18,7 @@ export function useJobFilters(variant: JobListVariant): JobFilters {
   const [typeFilter, setTypeFilter] = useState('');
   const [experienceFilter, setExperienceFilter] = useState('');
   const [sourceFilter, setSourceFilter] = useState('');
+  const [salaryFilter, setSalaryFilter] = useState('');
   const [tab, setTab] = useState<Tab>(initialTab);
   const [sort, setSort] = useState<Sort>('relevant');
   const [view, setView] = useState<View>('all');
@@ -40,6 +41,7 @@ export function useJobFilters(variant: JobListVariant): JobFilters {
     typeFilter,
     experienceFilter,
     sourceFilter,
+    salaryFilter,
     tab,
     sort,
     view,
@@ -51,6 +53,7 @@ export function useJobFilters(variant: JobListVariant): JobFilters {
     setTypeFilter('');
     setExperienceFilter('');
     setSourceFilter('');
+    setSalaryFilter('');
     setTab(initialTab);
     setSort('relevant');
     setView('all');
@@ -63,6 +66,7 @@ export function useJobFilters(variant: JobListVariant): JobFilters {
     typeFilter !== '' ||
     experienceFilter !== '' ||
     sourceFilter !== '' ||
+    salaryFilter !== '' ||
     tab !== initialTab ||
     sort !== 'relevant';
 
@@ -77,6 +81,8 @@ export function useJobFilters(variant: JobListVariant): JobFilters {
     setExperienceFilter,
     sourceFilter,
     setSourceFilter,
+    salaryFilter,
+    setSalaryFilter,
     tab,
     setTab,
     sort,

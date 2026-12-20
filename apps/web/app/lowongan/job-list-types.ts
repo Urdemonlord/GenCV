@@ -63,6 +63,8 @@ export interface JobFilters {
   setExperienceFilter: (value: string) => void;
   sourceFilter: string;
   setSourceFilter: (value: string) => void;
+  salaryFilter: string;
+  setSalaryFilter: (value: string) => void;
   tab: Tab;
   setTab: (tab: Tab) => void;
   sort: Sort;

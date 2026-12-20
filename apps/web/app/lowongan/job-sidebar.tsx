@@ -18,10 +18,12 @@ const NAV_ITEMS: { id: View; label: string; icon: typeof Search }[] = [
 export function JobSidebar({
   filters,
   savedCount,
+  applicationsCount = 0,
   sourceCounts,
 }: {
   filters: JobFilters;
   savedCount: number;
+  applicationsCount?: number;
   sourceCounts: [string, number][];
 }) {
   // Baris nav portal di-scroll horizontal di mobile: pastikan item yang
@@ -63,6 +65,11 @@ export function JobSidebar({
             {id === 'saved' && (
               <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] text-white">
                 {savedCount}
+              </span>
+            )}
+            {id === 'applications' && (
+              <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] text-white">
+                {applicationsCount}
               </span>
             )}
           </button>
