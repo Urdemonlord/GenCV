@@ -5,6 +5,9 @@ import {
   hashToken,
   isDigestAuthorized,
   jakartaIsoWeek,
+  digestBodyText,
+  jobMatchesKeywords,
+  normalizeKeywords,
   normalizeEmail,
   requestSubscribe,
   sendDigest,
@@ -74,6 +77,8 @@ function confirmedRow(patch: Partial<Subscriber> = {}): Subscriber {
     confirmTokenExpiresAt: null,
     unsubscribeTokenHash: null,
     lastDigestWeek: null,
+    keywords: null,
+    pendingKeywords: null,
     lastConfirmSentAt: null,
     createdAt: new Date('2026-12-01T00:00:00Z'),
     confirmedAt: new Date('2026-12-01T00:00:00Z'),
@@ -216,6 +221,7 @@ describe('confirm and unsubscribe flow', () => {
       origin: ORIGIN,
       send,
       now: new Date('2026-12-18T13:00:00Z'),
+      digestJobs: [],
     });
     const token =
       new URL(send.mock.calls[0][0].url).searchParams.get('token') ?? '';
@@ -241,13 +247,25 @@ describe('sendDigest', () => {
     ]);
     const send = vi.fn<SendTemplate>(async () => true);
 
-    const first = await sendDigest({ store, origin: ORIGIN, send, now });
+    const first = await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now,
+      digestJobs: [],
+    });
     expect(first).toEqual({ week: '2026-W51', sent: 2, skipped: 0, failed: 0 });
     expect(send.mock.calls[0][0].templateId).toBe('jobs.digest');
     expect(send.mock.calls[0][0].idempotencyKey).toBe('digest-2026-W51-sub-1');
     expect(send.mock.calls[0][0].url).toContain('/kabar?token=');
 
-    const second = await sendDigest({ store, origin: ORIGIN, send, now });
+    const second = await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now,
+      digestJobs: [],
+    });
     expect(second).toEqual({
       week: '2026-W51',
       sent: 0,
@@ -260,7 +278,13 @@ describe('sendDigest', () => {
   it('counts IRIS refusals as failed and leaves the week unmarked for retry', async () => {
     const store = fakeStore([confirmedRow()]);
     const send = vi.fn<SendTemplate>(async () => false);
-    const result = await sendDigest({ store, origin: ORIGIN, send, now });
+    const result = await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now,
+      digestJobs: [],
+    });
     expect(result).toEqual({
       week: '2026-W51',
       sent: 0,
@@ -283,7 +307,13 @@ describe('sendDigest', () => {
       expect(seenDuringSend.hash).toBe(hashToken(token));
       return false;
     });
-    const result = await sendDigest({ store, origin: ORIGIN, send, now });
+    const result = await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now,
+      digestJobs: [],
+    });
     expect(seenDuringSend.week).toBe('2026-W51');
     expect(result.failed).toBe(1);
     expect(store.rows[0].lastDigestWeek).toBeNull();
@@ -299,9 +329,21 @@ describe('sendDigest', () => {
     );
     const store = fakeStore(seed);
     const send = vi.fn<SendTemplate>(async () => true);
-    const first = await sendDigest({ store, origin: ORIGIN, send, now });
+    const first = await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now,
+      digestJobs: [],
+    });
     expect(first.sent).toBe(500);
-    const second = await sendDigest({ store, origin: ORIGIN, send, now });
+    const second = await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now,
+      digestJobs: [],
+    });
     expect(second).toEqual({
       week: '2026-W51',
       sent: 5,
@@ -317,7 +359,13 @@ describe('sendDigest', () => {
       confirmedRow({ id: 'sub-2', status: 'unsubscribed' }),
     ]);
     const send = vi.fn<SendTemplate>(async () => true);
-    const result = await sendDigest({ store, origin: ORIGIN, send, now });
+    const result = await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now,
+      digestJobs: [],
+    });
     expect(result.sent).toBe(0);
     expect(send).not.toHaveBeenCalled();
   });
@@ -429,6 +477,7 @@ describe('follow-up findings', () => {
       origin: ORIGIN,
       send,
       now: new Date('2026-12-18T13:00:00Z'),
+      digestJobs: [],
     });
     expect(result.sent).toBe(0);
     expect(send).not.toHaveBeenCalled();
@@ -442,10 +491,115 @@ describe('follow-up findings', () => {
     });
     const now = new Date('2026-12-18T13:00:00Z');
     const [a, b] = await Promise.all([
-      sendDigest({ store, origin: ORIGIN, send, now }),
-      sendDigest({ store, origin: ORIGIN, send, now }),
+      sendDigest({ store, origin: ORIGIN, send, now, digestJobs: [] }),
+      sendDigest({ store, origin: ORIGIN, send, now, digestJobs: [] }),
     ]);
     expect(a.sent + b.sent).toBe(1);
     expect(send).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('kata kunci alert', () => {
+  it('normalisasi maks 5, huruf kecil, tanpa duplikat', () => {
+    expect(normalizeKeywords('Golang, data, GOLANG, a, marketing')).toBe(
+      'golang,data,marketing',
+    );
+    expect(normalizeKeywords('')).toBeNull();
+    expect(normalizeKeywords(42)).toBeNull();
+  });
+  it('cocok di judul, perusahaan, atau isi', () => {
+    const job = {
+      title: 'Backend Engineer',
+      company: 'Acme',
+      description: 'Go dan Postgres',
+    };
+    expect(jobMatchesKeywords(job, 'golang,postgres')).toBe(true);
+    expect(jobMatchesKeywords(job, 'marketing')).toBe(false);
+    expect(jobMatchesKeywords(job, null)).toBe(true);
+  });
+  it('digest membawa kata kunci di tautan kabar', async () => {
+    const store = fakeStore([confirmedRow({ keywords: 'golang,data' })]);
+    const send = vi.fn<SendTemplate>(async () => true);
+    await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now: new Date('2026-12-21T02:46:00Z'),
+      digestJobs: [],
+    });
+    expect(send.mock.calls[0][0].url).toContain('&kata=golang%2Cdata');
+  });
+  it('kata kunci baru butuh konfirmasi email dulu', async () => {
+    const store = fakeStore([confirmedRow()]);
+    let confirmUrl = '';
+    const send = vi.fn<SendTemplate>(async (input) => {
+      confirmUrl = input.url;
+      return true;
+    });
+    await requestSubscribe(
+      store.rows[0].email,
+      { store, origin: ORIGIN, send },
+      'golang',
+    );
+    expect(store.rows[0].keywords).toBeNull();
+    expect(store.rows[0].pendingKeywords).toBe('golang');
+    expect(send).toHaveBeenCalledTimes(1);
+    const token = new URL(confirmUrl).searchParams.get('token');
+    await expect(
+      confirmSubscribe(token, { store, origin: ORIGIN }),
+    ).resolves.toBe(true);
+    expect(store.rows[0].keywords).toBe('golang');
+    expect(store.rows[0].pendingKeywords).toBeNull();
+  });
+  it('feed mati: digest gagal tanpa menandai minggu', async () => {
+    const store = fakeStore([confirmedRow()]);
+    const send = vi.fn<SendTemplate>(async () => true);
+    const result = await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now: new Date('2026-12-21T02:46:00Z'),
+    });
+    expect(result.sent).toBe(0);
+    expect(result.failed).toBe(1);
+    expect(send).not.toHaveBeenCalled();
+    expect(store.rows[0].lastDigestWeek).toBeNull();
+  });
+});
+
+describe('nit digest dan kata kunci', () => {
+  it('baris pertama kepanjangan dipotong, tidak kosong', () => {
+    const body = digestBodyText(
+      [
+        {
+          title: 'x'.repeat(9000),
+          company: 'Acme',
+          description: '',
+          url: 'https://ayokerja.meowlabs.id/kabar',
+        },
+      ],
+      null,
+    );
+    expect(body.length).toBeGreaterThan(0);
+    expect(body.length).toBeLessThanOrEqual(5500);
+  });
+  it('hapus kata kunci lewat konfirmasi', async () => {
+    const store = fakeStore([confirmedRow({ keywords: 'golang' })]);
+    let confirmUrl = '';
+    const send = vi.fn<SendTemplate>(async (input) => {
+      confirmUrl = input.url;
+      return true;
+    });
+    await requestSubscribe(
+      store.rows[0].email,
+      { store, origin: ORIGIN, send },
+      '',
+    );
+    expect(store.rows[0].keywords).toBe('golang');
+    const token = new URL(confirmUrl).searchParams.get('token');
+    await expect(
+      confirmSubscribe(token, { store, origin: ORIGIN }),
+    ).resolves.toBe(true);
+    expect(store.rows[0].keywords).toBeNull();
   });
 });

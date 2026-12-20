@@ -1,16 +1,17 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import type { ApplicationStatus } from './applications';
 import {
-  APPLICATIONS_KEY,
-  parseApplications,
-  serializeApplications,
-  type ApplicationStatus,
-} from './applications';
+  loadTracking,
+  syncTracking,
+  TRACKING_EVENT,
+  updateTracking,
+} from './job-sync';
 
 /**
- * Lacak lamaran di perangkat ini, sama seperti Tersimpan dan CV.
- * Tidak butuh login. Keluar akun tidak menghapusnya.
+ * Lacak lamaran di perangkat ini, sinkron ke akun bila sudah masuk.
+ * Keluar akun tidak menghapus data lokal.
  */
 export function useApplications(): {
   applications: Map<string, ApplicationStatus>;
@@ -21,27 +22,21 @@ export function useApplications(): {
   >(new Map());
 
   useEffect(() => {
-    try {
-      setApplications(
-        parseApplications(localStorage.getItem(APPLICATIONS_KEY)),
-      );
-    } catch {
-      setApplications(new Map());
-    }
+    const refresh = () => {
+      const map = new Map<string, ApplicationStatus>();
+      for (const entry of loadTracking()) {
+        if (entry.status) map.set(entry.jobUrl, entry.status);
+      }
+      setApplications(map);
+    };
+    refresh();
+    void syncTracking();
+    window.addEventListener(TRACKING_EVENT, refresh);
+    return () => window.removeEventListener(TRACKING_EVENT, refresh);
   }, []);
 
   const setStatus = (jobUrl: string, status: ApplicationStatus | '') => {
-    setApplications((prev) => {
-      const next = new Map(prev);
-      if (status === '') next.delete(jobUrl);
-      else next.set(jobUrl, status);
-      try {
-        localStorage.setItem(APPLICATIONS_KEY, serializeApplications(next));
-      } catch {
-        // Penyimpanan penuh: status tetap berubah di sesi ini.
-      }
-      return next;
-    });
+    updateTracking(jobUrl, { status: status === '' ? null : status });
   };
 
   return { applications, setStatus };

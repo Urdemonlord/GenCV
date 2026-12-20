@@ -24,8 +24,14 @@ const GENERIC = {
 
 export async function POST(request: Request) {
   let email: unknown;
+  let keywords: unknown;
   try {
-    email = ((await request.json()) as { email?: unknown })?.email;
+    const body = (await request.json()) as {
+      email?: unknown;
+      keywords?: unknown;
+    };
+    email = body?.email;
+    keywords = body?.keywords;
   } catch {
     return Response.json(GENERIC);
   }
@@ -37,10 +43,11 @@ export async function POST(request: Request) {
   const limit = await rateLimit(`subscribe:${ip}`, 5, 60_000);
   if (!limit.ok) return Response.json(GENERIC);
 
-  void requestSubscribe(email, {
-    store: drizzleSubscriberStore(db),
-    origin: SITE_URL,
-  }).catch((error) => {
+  void requestSubscribe(
+    email,
+    { store: drizzleSubscriberStore(db), origin: SITE_URL },
+    keywords,
+  ).catch((error) => {
     console.error('Subscribe gagal diproses', {
       message: error instanceof Error ? error.message : 'unknown',
     });

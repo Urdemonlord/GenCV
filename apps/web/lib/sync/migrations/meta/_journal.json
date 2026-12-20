@@ -50,6 +50,13 @@
       "when": 1797601000000,
       "tag": "0006_subscriber_confirm_expiry",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797700000000,
+      "tag": "0007_job_applications_keywords",
+      "breakpoints": true
     }
   ]
 }

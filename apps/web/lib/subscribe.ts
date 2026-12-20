@@ -40,6 +40,8 @@ export interface Subscriber {
   confirmTokenExpiresAt: Date | null;
   unsubscribeTokenHash: string | null;
   lastDigestWeek: string | null;
+  keywords: string | null;
+  pendingKeywords: string | null;
   lastConfirmSentAt: Date | null;
   createdAt: Date;
   confirmedAt: Date | null;
@@ -73,7 +75,41 @@ export type SendTemplate = (input: {
   url: string;
   idempotencyKey?: string;
   label: string;
+  bodyText?: string;
 }) => Promise<boolean>;
+
+export interface DigestJob {
+  title: string;
+  company: string;
+  description: string;
+  /** Tautan detail di situs ini, atau tautan sumber bila slug tidak ada. */
+  url: string;
+}
+
+/** Daftar lowongan cocok kata kunci untuk badan email, maks 10 baris. */
+export function digestBodyText(
+  jobs: DigestJob[],
+  keywords: string | null,
+): string {
+  const matched = jobs
+    .filter((job) => jobMatchesKeywords(job, keywords))
+    .slice(0, 10);
+  if (matched.length === 0) {
+    return 'Belum ada lowongan baru yang cocok minggu ini. Daftar lengkap tetap bisa dibuka dari tautan di bawah.';
+  }
+  const lines: string[] = [];
+  let length = 0;
+  for (const job of matched) {
+    const line = `- ${job.title} di ${job.company}\n  ${job.url}`;
+    if (length + line.length > 5500) {
+      if (lines.length === 0) lines.push(line.slice(0, 5500));
+      break;
+    }
+    lines.push(line);
+    length += line.length + 1;
+  }
+  return lines.join('\n');
+}
 
 const defaultSend: SendTemplate = (input) => sendIrisEmail(input);
 
@@ -84,6 +120,34 @@ export function normalizeEmail(raw: unknown): string | null {
   if (email.length < 3 || email.length > 254) return null;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return null;
   return email;
+}
+
+/**
+ * Kata kunci alert: maks 5, huruf kecil, dipisah koma.
+ * Kosong berarti semua lowongan baru, perilaku lama.
+ */
+export function normalizeKeywords(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const words = [
+    ...new Set(
+      raw
+        .split(',')
+        .map((w) => w.trim().toLowerCase())
+        .filter((w) => w.length >= 2 && w.length <= 40),
+    ),
+  ].slice(0, 5);
+  return words.length ? words.join(',') : null;
+}
+
+/** Lowongan cocok bila satu kata kunci ada di judul, perusahaan, atau isi. */
+export function jobMatchesKeywords(
+  job: { title: string; company: string; description: string },
+  keywords: string | null,
+): boolean {
+  if (!keywords) return true;
+  const haystack =
+    `${job.title} ${job.company} ${job.description}`.toLowerCase();
+  return keywords.split(',').some((word) => haystack.includes(word));
 }
 
 export function newToken(): string {
@@ -144,6 +208,8 @@ export const CONFIRM_TOKEN_TTL_MS = 48 * 60 * 60_000;
 
 export interface SubscribeDeps {
   store: SubscriberStore;
+  /** Lowongan terbaru untuk badan email digest. Kosong berarti tanpa daftar. */
+  digestJobs?: DigestJob[];
   /** Public origin, no trailing slash, e.g. https://ayokerja.meowlabs.id */
   origin: string;
   send?: SendTemplate;
@@ -158,14 +224,48 @@ export interface SubscribeDeps {
 export async function requestSubscribe(
   rawEmail: unknown,
   deps: SubscribeDeps,
+  rawKeywords?: unknown,
 ): Promise<void> {
   const email = normalizeEmail(rawEmail);
   if (!email) return;
   const now = deps.now ?? new Date();
   const send = deps.send ?? defaultSend;
 
+  const keywords = normalizeKeywords(rawKeywords);
   const existing = await deps.store.findByEmail(email);
-  if (existing?.status === 'confirmed') return;
+  if (existing?.status === 'confirmed') {
+    // Kata kunci baru butuh bukti kepemilikan: simpan sebagai pending dan
+    // kirim email konfirmasi. Kata kunci lama tetap berlaku sampai klik.
+    const clearing =
+      typeof rawKeywords === 'string' &&
+      rawKeywords.trim() === '' &&
+      existing.keywords !== null;
+    if (!clearing && (keywords === null || keywords === existing.keywords))
+      return;
+    if (
+      existing.lastConfirmSentAt &&
+      now.getTime() - existing.lastConfirmSentAt.getTime() < CONFIRM_COOLDOWN_MS
+    ) {
+      return;
+    }
+    const token = newToken();
+    await deps.store.update(existing.id, {
+      pendingKeywords: clearing ? '' : keywords,
+      confirmTokenHash: hashToken(token),
+      confirmTokenExpiresAt: new Date(now.getTime() + CONFIRM_TOKEN_TTL_MS),
+      lastConfirmSentAt: now,
+    });
+    const sent = await send({
+      templateId: SUBSCRIBE_CONFIRM_TEMPLATE_ID,
+      email,
+      url: `${deps.origin}/api/subscribe/confirm?token=${token}`,
+      label: 'konfirmasi kata kunci',
+    });
+    if (!sent) {
+      console.error('Email konfirmasi kata kunci gagal dikirim lewat IRIS.');
+    }
+    return;
+  }
   // Per-email cooldown: at most one confirm email per address per window, whoever
   // asks. The earlier link stays valid, and the caller still answers generically.
   if (
@@ -183,6 +283,8 @@ export async function requestSubscribe(
       confirmTokenExpiresAt: new Date(now.getTime() + CONFIRM_TOKEN_TTL_MS),
       // Resubscribe revokes the old unsubscribe link.
       unsubscribeTokenHash: null,
+      keywords,
+      pendingKeywords: null,
       lastConfirmSentAt: now,
       confirmedAt: null,
     });
@@ -195,6 +297,8 @@ export async function requestSubscribe(
       confirmTokenExpiresAt: new Date(now.getTime() + CONFIRM_TOKEN_TTL_MS),
       unsubscribeTokenHash: null,
       lastDigestWeek: null,
+      keywords,
+      pendingKeywords: null,
       lastConfirmSentAt: now,
       createdAt: now,
       confirmedAt: null,
@@ -220,7 +324,8 @@ export async function confirmSubscribe(
 ): Promise<boolean> {
   if (typeof token !== 'string' || !token) return false;
   const row = await deps.store.findByConfirmTokenHash(hashToken(token));
-  if (!row || row.status !== 'pending') return false;
+  if (!row || (row.status !== 'pending' && row.status !== 'confirmed'))
+    return false;
   if (!tokenMatches(token, row.confirmTokenHash)) return false;
   const now = deps.now ?? new Date();
   // Expired links die. Rows from before expiry existed have no date: also dead,
@@ -232,7 +337,13 @@ export async function confirmSubscribe(
     status: 'confirmed',
     confirmTokenHash: null,
     confirmTokenExpiresAt: null,
-    confirmedAt: now,
+    confirmedAt: row.confirmedAt ?? now,
+    ...(row.pendingKeywords !== null
+      ? {
+          keywords: row.pendingKeywords === '' ? null : row.pendingKeywords,
+          pendingKeywords: null,
+        }
+      : {}),
   });
   return true;
 }
@@ -286,6 +397,10 @@ async function sendDigestInner(deps: SubscribeDeps): Promise<DigestResult> {
   const send = deps.send ?? defaultSend;
   const rows = await deps.store.listConfirmed(DIGEST_CAP, week);
   const skipped = await deps.store.countDigestSent(week);
+  if (deps.digestJobs === undefined) {
+    // Feed mati: gagal jujur, minggu tidak ditandai terkirim.
+    return { week, sent: 0, skipped, failed: rows.length };
+  }
 
   let sent = 0;
   let failed = 0;
@@ -301,9 +416,12 @@ async function sendDigestInner(deps: SubscribeDeps): Promise<DigestResult> {
     const ok = await send({
       templateId: JOBS_DIGEST_TEMPLATE_ID,
       email: row.email,
-      url: `${deps.origin}/kabar?token=${token}`,
+      url: `${deps.origin}/kabar?token=${token}${
+        row.keywords ? `&kata=${encodeURIComponent(row.keywords)}` : ''
+      }`,
       idempotencyKey: `digest-${week}-${row.id}`,
       label: 'digest lowongan',
+      bodyText: digestBodyText(deps.digestJobs, row.keywords),
     });
     if (!ok) {
       await deps.store.update(row.id, { lastDigestWeek: previousWeek });
@@ -369,6 +487,16 @@ export function ensureSubscribersTable(db: Database): Promise<void> {
           .then(() =>
             db.execute(
               sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS confirm_token_expires_at timestamptz`,
+            ),
+          )
+          .then(() =>
+            db.execute(
+              sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS keywords text`,
+            ),
+          )
+          .then(() =>
+            db.execute(
+              sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS pending_keywords text`,
             ),
           ),
       )
