@@ -151,7 +151,12 @@ export function JobList({
             <JobSidebar
               filters={filters}
               savedCount={savedJobs.saved.size}
-              applicationsCount={applications.applications.size}
+              applicationsCount={
+                new Set([
+                  ...applications.applications.keys(),
+                  ...savedJobs.saved,
+                ]).size
+              }
               sourceCounts={sourceCounts}
             />
             <JobResults

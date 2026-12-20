@@ -9,19 +9,29 @@ import { listDocuments, loadDocument } from '@/lib/cv/storage';
  * Skor nyata dari matchKeywords. Tanpa CV, ajakan membuat CV.
  */
 export function DetailMatch({ description }: { description: string }) {
-  const [score, setScore] = useState<number | null | undefined>(undefined);
+  // undefined: belum dibaca. 'none': tidak ada CV. null: CV ada, skor kosong.
+  const [score, setScore] = useState<number | null | 'none' | undefined>(
+    undefined,
+  );
 
   useEffect(() => {
     const newest = listDocuments()[0];
     if (!newest) {
-      setScore(undefined);
+      setScore('none');
       return;
     }
     const doc = loadDocument(newest.id);
-    setScore(doc ? matchKeywords(doc, description).score : undefined);
+    setScore(doc ? matchKeywords(doc, description).score : 'none');
   }, [description]);
 
   if (score === undefined) {
+    return (
+      <p className="text-sm font-semibold text-foreground-soft">
+        Memuat kecocokan CV kamu.
+      </p>
+    );
+  }
+  if (score === 'none') {
     return (
       <p className="text-sm font-semibold text-foreground-soft">
         Buat CV dulu untuk melihat kecocokanmu dengan lowongan ini.{' '}

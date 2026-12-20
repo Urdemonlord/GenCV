@@ -10,12 +10,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import { buttonVariants } from '@/components/ds';
-import {
-  jobSlug,
-  parseCheckedDate,
-  salaryLabel,
-  type HunterJob,
-} from '@/lib/cv/hunter';
+import { jobSlug, salaryLabel, type HunterJob } from '@/lib/cv/hunter';
 import { APPLICATION_STATUSES, type ApplicationStatus } from './applications';
 import type { KeywordMatch } from '@/lib/cv/analysis/keywords';
 import { cn } from '@/lib/cn';
@@ -194,6 +189,7 @@ export function JobCard({
   const salary = salaryLabel(job.salary);
   const slug = jobSlug(job);
   const detailHref = slug ? `/lowongan/${slug}` : job.jobUrl;
+  const detailExternal = slug ? {} : { target: '_blank', rel: 'noreferrer' };
   const notes = [
     job.flagDemoLike ? 'Perlu dicek — mirip lowongan demo' : null,
     !job.description ? 'Deskripsi belum ada — tempel di editor' : null,
@@ -206,6 +202,7 @@ export function JobCard({
         <Heading className="text-[17px] font-black leading-[1.2] tracking-[-0.025em]">
           <a
             href={detailHref}
+            {...detailExternal}
             className="inline-block min-h-6 py-0.5 hover:underline"
           >
             {job.title}
@@ -356,6 +353,7 @@ export function JobCard({
           </button>
           <a
             href={detailHref}
+            {...detailExternal}
             className={cn(btnCardOutline, 'flex-1 lg:flex-none')}
           >
             Lihat Detail

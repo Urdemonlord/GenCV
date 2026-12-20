@@ -36,13 +36,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Satu halaman per lowongan, supaya bisa ketemu mesin pencari.
   const feed = await fetchHunterFeed();
+  const seenSlugs = new Set<string>();
   const jobs: MetadataRoute.Sitemap = (feed?.jobs ?? []).flatMap((job) => {
     const slug = jobSlug(job);
-    if (!slug) return [];
+    if (!slug || seenSlugs.has(slug)) return [];
+    seenSlugs.add(slug);
+    const posted = Date.parse(job.datePosted);
     return [
       {
         url: `${SITE_URL}/lowongan/${slug}`,
-        lastModified: job.datePosted || undefined,
+        lastModified: Number.isNaN(posted) ? undefined : job.datePosted,
         changeFrequency: 'daily' as const,
         priority: 0.6,
       },

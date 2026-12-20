@@ -25,9 +25,9 @@ import {
  * berhenti berlangganan button carrying the same token.
  *
  * IRIS templates carry exactly one action URL. The confirm email points at the confirm
- * endpoint. The digest points at the unsubscribe landing page, which offers both
- * "lihat lowongan" and "berhenti berlangganan" and never unsubscribes on GET, because
- * mail scanners prefetch links.
+ * endpoint. The digest points at /kabar, which lists the newest jobs and
+ * carries a "berhenti berlangganan" button with the same token. It never
+ * unsubscribes on GET, because mail scanners prefetch links.
  */
 
 export type SubscriberStatus = 'pending' | 'confirmed' | 'unsubscribed';

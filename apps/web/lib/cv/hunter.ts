@@ -127,28 +127,49 @@ function parseAmount(raw: string): number | null {
  */
 export function extractSalary(description: string): JobSalary | null {
   const pattern =
-    /\b(USD|IDR|EUR|CAD|SGD|AUD|GBP|Rp\.?)(\s*)([\d][\d.,]*)\s*(?:[-\u2013\u2014]|to|sampai)?\s*([\d][\d.,]*)?\s*(?:\/|per\s+|a\s+)(hour|jam|week|minggu|month|bulan|year|tahun)\b/i;
-  const match = pattern.exec(description);
-  if (!match) return null;
-  const before = description.slice(Math.max(0, match.index - 60), match.index);
-  if (/budget|anggaran|allowance|tunjangan|learning/i.test(before)) return null;
-  const first = parseAmount(match[3]);
-  const second = match[4] ? parseAmount(match[4]) : null;
-  if (first === null) return null;
-  const currency = /^rp/i.test(match[1]) ? 'IDR' : match[1].toUpperCase();
-  return {
-    currency,
-    interval: SALARY_PERIOD[match[5].toLowerCase()],
-    minAmount: second !== null ? Math.min(first, second) : null,
-    maxAmount: second !== null ? Math.max(first, second) : first,
-  };
+    /\b(USD|IDR|EUR|CAD|SGD|AUD|GBP|Rp\.?)(\s*)([\d][\d.,]*)\s*(?:[-\u2013\u2014]|to|sampai)?\s*([\d][\d.,]*)?\s*(?:\/|per\s+|a\s+)(hour|jam|week|minggu|month|bulan|year|tahun)\b/gi;
+  for (const match of description.matchAll(pattern)) {
+    // Kata anggaran/tunjangan bisa sebelum atau sesudah angka. Lewati
+    // kecocokan itu, lanjut cari gaji sungguhan berikutnya.
+    const before = description.slice(
+      Math.max(0, match.index - 60),
+      match.index,
+    );
+    const after = description.slice(
+      match.index + match[0].length,
+      match.index + match[0].length + 60,
+    );
+    // Hanya kalimat yang sama: kata di kalimat lain tidak menolak gaji ini.
+    const context =
+      before.slice(before.lastIndexOf('.') + 1) +
+      after.slice(
+        0,
+        after.indexOf('.') === -1 ? undefined : after.indexOf('.'),
+      );
+    if (/budget|anggaran|allowance|tunjangan|learning/i.test(context)) continue;
+    const first = parseAmount(match[3]);
+    const second = match[4] ? parseAmount(match[4]) : null;
+    if (first === null) continue;
+    const currency = /^rp/i.test(match[1]) ? 'IDR' : match[1].toUpperCase();
+    return {
+      currency,
+      interval: SALARY_PERIOD[match[5].toLowerCase()],
+      minAmount: second !== null ? Math.min(first, second) : null,
+      maxAmount: second !== null ? Math.max(first, second) : first,
+    };
+  }
+  return null;
 }
 
 function structuredSalary(record: Record<string, unknown>): JobSalary | null {
   const currency = asText(record.currency).toUpperCase();
   const interval = asText(record.interval).toLowerCase();
-  const min = typeof record.min_amount === 'number' ? record.min_amount : null;
-  const max = typeof record.max_amount === 'number' ? record.max_amount : null;
+  const amount = (value: unknown): number | null =>
+    typeof value === 'number' && Number.isFinite(value) && value > 0
+      ? value
+      : null;
+  const min = amount(record.min_amount);
+  const max = amount(record.max_amount);
   if (
     !currency ||
     !(interval in SALARY_PERIOD) ||
@@ -158,8 +179,8 @@ function structuredSalary(record: Record<string, unknown>): JobSalary | null {
   return {
     currency,
     interval: SALARY_PERIOD[interval],
-    minAmount: min,
-    maxAmount: max,
+    minAmount: min !== null && max !== null ? Math.min(min, max) : min,
+    maxAmount: min !== null && max !== null ? Math.max(min, max) : max,
   };
 }
 

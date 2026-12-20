@@ -193,6 +193,39 @@ describe('gaji dan slug lowongan', () => {
     ).toBeNull();
     expect(extractSalary('Budget USD 5,000 untuk proyek.')).toBeNull();
     expect(extractSalary('Gaji menarik sesuai pengalaman.')).toBeNull();
+    expect(
+      extractSalary('USD 2,000 per year learning budget untuk tim.'),
+    ).toBeNull();
+    expect(
+      extractSalary(
+        'Learning budget USD 2,000 per year. Gaji Rp8.000.000 per bulan.',
+      )?.maxAmount,
+    ).toBe(8_000_000);
+  });
+
+  it('gaji terstruktur tidak valid dibuang, min dan max diurutkan', () => {
+    const { jobs } = parseHunterJobs([
+      job({
+        currency: 'IDR',
+        interval: 'month',
+        min_amount: 8_000_000,
+        max_amount: 6_000_000,
+      }),
+      job({
+        job_url: 'https://example.com/jobs/2',
+        currency: 'IDR',
+        interval: 'month',
+        min_amount: -5,
+        max_amount: Number.NaN,
+      }),
+    ]);
+    expect(jobs[0].salary).toEqual({
+      currency: 'IDR',
+      interval: 'month',
+      minAmount: 6_000_000,
+      maxAmount: 8_000_000,
+    });
+    expect(jobs[1].salary).toBeNull();
   });
 
   it('slug stabil per sumber', () => {

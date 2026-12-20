@@ -16,10 +16,15 @@ import { DetailMatch } from './detail-match';
  */
 export const dynamic = 'force-dynamic';
 
-async function findJob(id: string): Promise<HunterJob | null> {
+async function findJob(
+  id: string,
+): Promise<{ job: HunterJob | null; feedOk: boolean }> {
   const feed = await fetchHunterFeed();
-  if (!feed) return null;
-  return feed.jobs.find((job) => jobSlug(job) === id) ?? null;
+  if (!feed) return { job: null, feedOk: false };
+  return {
+    job: feed.jobs.find((job) => jobSlug(job) === id) ?? null,
+    feedOk: true,
+  };
 }
 
 export async function generateMetadata({
@@ -28,7 +33,7 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const job = await findJob(id);
+  const { job } = await findJob(id);
   if (!job)
     return pageMetadata({
       title: 'Lowongan',
@@ -48,7 +53,9 @@ export default async function JobDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const job = await findJob(id);
+  const { job, feedOk } = await findJob(id);
+  // Feed mati bukan berarti lowongan hilang: jangan 404, biar dicoba lagi.
+  if (!feedOk) throw new Error('Feed lowongan tidak terjangkau');
   if (!job) notFound();
   const salary = salaryLabel(job.salary);
   const checked = formatCheckedDate(job.lastChecked);
