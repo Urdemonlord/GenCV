@@ -5,6 +5,7 @@ import {
   hashToken,
   isDigestAuthorized,
   jakartaIsoWeek,
+  digestBodyText,
   jobMatchesKeywords,
   normalizeKeywords,
   normalizeEmail,
@@ -563,5 +564,42 @@ describe('kata kunci alert', () => {
     expect(result.failed).toBe(1);
     expect(send).not.toHaveBeenCalled();
     expect(store.rows[0].lastDigestWeek).toBeNull();
+  });
+});
+
+describe('nit digest dan kata kunci', () => {
+  it('baris pertama kepanjangan dipotong, tidak kosong', () => {
+    const body = digestBodyText(
+      [
+        {
+          title: 'x'.repeat(9000),
+          company: 'Acme',
+          description: '',
+          url: 'https://ayokerja.meowlabs.id/kabar',
+        },
+      ],
+      null,
+    );
+    expect(body.length).toBeGreaterThan(0);
+    expect(body.length).toBeLessThanOrEqual(5500);
+  });
+  it('hapus kata kunci lewat konfirmasi', async () => {
+    const store = fakeStore([confirmedRow({ keywords: 'golang' })]);
+    let confirmUrl = '';
+    const send = vi.fn<SendTemplate>(async (input) => {
+      confirmUrl = input.url;
+      return true;
+    });
+    await requestSubscribe(
+      store.rows[0].email,
+      { store, origin: ORIGIN, send },
+      '',
+    );
+    expect(store.rows[0].keywords).toBe('golang');
+    const token = new URL(confirmUrl).searchParams.get('token');
+    await expect(
+      confirmSubscribe(token, { store, origin: ORIGIN }),
+    ).resolves.toBe(true);
+    expect(store.rows[0].keywords).toBeNull();
   });
 });

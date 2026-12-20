@@ -64,3 +64,33 @@ export function mergeTracking(
   }
   return [...map.values()].sort((x, y) => x.jobUrl.localeCompare(y.jobUrl));
 }
+
+const TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+
+/** Buang tombstone tua supaya batch sinkron tidak tumbuh tanpa batas. */
+export function pruneTracking(
+  entries: JobTrackingEntry[],
+  now: number = Date.now(),
+): JobTrackingEntry[] {
+  return entries.filter(
+    (entry) =>
+      entry.status !== null ||
+      entry.saved ||
+      Math.max(entry.statusUpdatedAt, entry.savedUpdatedAt) >
+        now - TOMBSTONE_TTL_MS,
+  );
+}
+
+/** Seribu entri dengan jam ubah terbaru, untuk cap batch sinkron. */
+export function newestTracking(
+  entries: JobTrackingEntry[],
+  cap = 1000,
+): JobTrackingEntry[] {
+  return [...entries]
+    .sort(
+      (a, b) =>
+        Math.max(b.statusUpdatedAt, b.savedUpdatedAt) -
+        Math.max(a.statusUpdatedAt, a.savedUpdatedAt),
+    )
+    .slice(0, cap);
+}

@@ -101,7 +101,10 @@ export function digestBodyText(
   let length = 0;
   for (const job of matched) {
     const line = `- ${job.title} di ${job.company}\n  ${job.url}`;
-    if (length + line.length > 5500) break;
+    if (length + line.length > 5500) {
+      if (lines.length === 0) lines.push(line.slice(0, 5500));
+      break;
+    }
     lines.push(line);
     length += line.length + 1;
   }
