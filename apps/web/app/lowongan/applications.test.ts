@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseApplications, serializeApplications } from './applications';
+import {
+  displayStatus,
+  parseApplications,
+  serializeApplications,
+} from './applications';
 
 describe('status lamaran', () => {
   it('mengurai status yang dikenal saja', () => {
@@ -21,5 +25,22 @@ describe('status lamaran', () => {
   it('bolak balik simpan dan baca', () => {
     const map = new Map([['https://example.com/1', 'dipanggil' as const]]);
     expect(parseApplications(serializeApplications(map))).toEqual(map);
+  });
+
+  it('bookmark sumber kebenaran tersimpan, status lama tidak mengalahkan', () => {
+    // Status lama tersimpan, bookmark dicabut: tidak tampil tersimpan.
+    expect(displayStatus('tersimpan', false)).toBe('');
+    // Bookmark ada, tanpa status lama: tampil tersimpan.
+    expect(displayStatus(undefined, true)).toBe('tersimpan');
+    // Keduanya ada: tetap tersimpan.
+    expect(displayStatus('tersimpan', true)).toBe('tersimpan');
+    // Tidak ada keduanya: kosong.
+    expect(displayStatus(undefined, false)).toBe('');
+  });
+
+  it('status lain tidak berubah oleh bookmark', () => {
+    expect(displayStatus('melamar', true)).toBe('melamar');
+    expect(displayStatus('melamar', false)).toBe('melamar');
+    expect(displayStatus('diterima', false)).toBe('diterima');
   });
 });

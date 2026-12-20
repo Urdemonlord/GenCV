@@ -1,5 +1,6 @@
 'use client';
 
+import { displayStatus } from './applications';
 import type { HunterJob } from '@/lib/cv/hunter';
 import { JobCard } from './job-card';
 import { JobTabs } from './job-tabs';
@@ -129,9 +130,10 @@ export function JobResults({
                     application={{
                       // Satu sumber kebenaran untuk Tersimpan: bookmark.
                       // Status tersimpan mengikuti bookmark, bukan peta status.
-                      status:
-                        applications.applications.get(job.jobUrl) ??
-                        (savedJobs.saved.has(job.jobUrl) ? 'tersimpan' : ''),
+                      status: displayStatus(
+                        applications.applications.get(job.jobUrl),
+                        savedJobs.saved.has(job.jobUrl),
+                      ),
                       onChange: (status) => {
                         if (status === 'tersimpan') {
                           applications.setStatus(job.jobUrl, '');
@@ -139,11 +141,7 @@ export function JobResults({
                             savedJobs.toggleSaved(job.jobUrl);
                         } else {
                           applications.setStatus(job.jobUrl, status);
-                          if (
-                            status === '' &&
-                            savedJobs.saved.has(job.jobUrl) &&
-                            !applications.applications.has(job.jobUrl)
-                          )
+                          if (status === '' && savedJobs.saved.has(job.jobUrl))
                             savedJobs.toggleSaved(job.jobUrl);
                         }
                       },

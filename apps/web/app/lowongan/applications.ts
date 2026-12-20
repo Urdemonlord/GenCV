@@ -46,3 +46,16 @@ export function serializeApplications(
 ): string {
   return JSON.stringify(Object.fromEntries(map));
 }
+
+/**
+ * Status yang ditampilkan di kartu. Bookmark adalah satu-satunya sumber
+ * kebenaran untuk Tersimpan: status lama 'tersimpan' di peta tidak pernah
+ * mengalahkan bookmark. Status lain tampil apa adanya.
+ */
+export function displayStatus(
+  status: ApplicationStatus | undefined,
+  isSaved: boolean,
+): ApplicationStatus | '' {
+  if (status && status !== 'tersimpan') return status;
+  return isSaved ? 'tersimpan' : '';
+}
