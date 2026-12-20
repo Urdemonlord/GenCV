@@ -41,6 +41,7 @@ export interface Subscriber {
   unsubscribeTokenHash: string | null;
   lastDigestWeek: string | null;
   keywords: string | null;
+  pendingKeywords: string | null;
   lastConfirmSentAt: Date | null;
   createdAt: Date;
   confirmedAt: Date | null;
@@ -224,10 +225,30 @@ export async function requestSubscribe(
   const keywords = normalizeKeywords(rawKeywords);
   const existing = await deps.store.findByEmail(email);
   if (existing?.status === 'confirmed') {
-    // Sudah terkonfirmasi: kata kunci boleh diperbarui, tanpa email baru.
-    // Ini hanya mengubah saringan digest pemilik alamat itu sendiri.
-    if (keywords !== null && keywords !== existing.keywords) {
-      await deps.store.update(existing.id, { keywords });
+    // Kata kunci baru butuh bukti kepemilikan: simpan sebagai pending dan
+    // kirim email konfirmasi. Kata kunci lama tetap berlaku sampai klik.
+    if (keywords === null || keywords === existing.keywords) return;
+    if (
+      existing.lastConfirmSentAt &&
+      now.getTime() - existing.lastConfirmSentAt.getTime() < CONFIRM_COOLDOWN_MS
+    ) {
+      return;
+    }
+    const token = newToken();
+    await deps.store.update(existing.id, {
+      pendingKeywords: keywords,
+      confirmTokenHash: hashToken(token),
+      confirmTokenExpiresAt: new Date(now.getTime() + CONFIRM_TOKEN_TTL_MS),
+      lastConfirmSentAt: now,
+    });
+    const sent = await send({
+      templateId: SUBSCRIBE_CONFIRM_TEMPLATE_ID,
+      email,
+      url: `${deps.origin}/api/subscribe/confirm?token=${token}`,
+      label: 'konfirmasi kata kunci',
+    });
+    if (!sent) {
+      console.error('Email konfirmasi kata kunci gagal dikirim lewat IRIS.');
     }
     return;
   }
@@ -249,6 +270,7 @@ export async function requestSubscribe(
       // Resubscribe revokes the old unsubscribe link.
       unsubscribeTokenHash: null,
       keywords,
+      pendingKeywords: null,
       lastConfirmSentAt: now,
       confirmedAt: null,
     });
@@ -262,6 +284,7 @@ export async function requestSubscribe(
       unsubscribeTokenHash: null,
       lastDigestWeek: null,
       keywords,
+      pendingKeywords: null,
       lastConfirmSentAt: now,
       createdAt: now,
       confirmedAt: null,
@@ -287,7 +310,8 @@ export async function confirmSubscribe(
 ): Promise<boolean> {
   if (typeof token !== 'string' || !token) return false;
   const row = await deps.store.findByConfirmTokenHash(hashToken(token));
-  if (!row || row.status !== 'pending') return false;
+  if (!row || (row.status !== 'pending' && row.status !== 'confirmed'))
+    return false;
   if (!tokenMatches(token, row.confirmTokenHash)) return false;
   const now = deps.now ?? new Date();
   // Expired links die. Rows from before expiry existed have no date: also dead,
@@ -299,7 +323,10 @@ export async function confirmSubscribe(
     status: 'confirmed',
     confirmTokenHash: null,
     confirmTokenExpiresAt: null,
-    confirmedAt: now,
+    confirmedAt: row.confirmedAt ?? now,
+    ...(row.pendingKeywords !== null
+      ? { keywords: row.pendingKeywords, pendingKeywords: null }
+      : {}),
   });
   return true;
 }
@@ -353,6 +380,10 @@ async function sendDigestInner(deps: SubscribeDeps): Promise<DigestResult> {
   const send = deps.send ?? defaultSend;
   const rows = await deps.store.listConfirmed(DIGEST_CAP, week);
   const skipped = await deps.store.countDigestSent(week);
+  if (deps.digestJobs === undefined) {
+    // Feed mati: gagal jujur, minggu tidak ditandai terkirim.
+    return { week, sent: 0, skipped, failed: rows.length };
+  }
 
   let sent = 0;
   let failed = 0;
@@ -373,7 +404,7 @@ async function sendDigestInner(deps: SubscribeDeps): Promise<DigestResult> {
       }`,
       idempotencyKey: `digest-${week}-${row.id}`,
       label: 'digest lowongan',
-      bodyText: digestBodyText(deps.digestJobs ?? [], row.keywords),
+      bodyText: digestBodyText(deps.digestJobs, row.keywords),
     });
     if (!ok) {
       await deps.store.update(row.id, { lastDigestWeek: previousWeek });
@@ -444,6 +475,11 @@ export function ensureSubscribersTable(db: Database): Promise<void> {
           .then(() =>
             db.execute(
               sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS keywords text`,
+            ),
+          )
+          .then(() =>
+            db.execute(
+              sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS pending_keywords text`,
             ),
           ),
       )

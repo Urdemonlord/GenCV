@@ -243,6 +243,7 @@ export const subscribers = pgTable(
     lastDigestWeek: text('last_digest_week'),
     /** Alert keywords, comma joined lowercase. Null means all new jobs. */
     keywords: text('keywords'),
+    pendingKeywords: text('pending_keywords'),
     /** Last confirm email sent, for the per-address resend cooldown. */
     lastConfirmSentAt: timestamp('last_confirm_sent_at', {
       withTimezone: true,

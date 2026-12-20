@@ -1,5 +1,7 @@
 ALTER TABLE "subscribers" ADD COLUMN IF NOT EXISTS "keywords" text;
 --> statement-breakpoint
+ALTER TABLE "subscribers" ADD COLUMN IF NOT EXISTS "pending_keywords" text;
+--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "job_applications" (
 	"user_id" text NOT NULL REFERENCES "user"("id") ON DELETE cascade,
 	"job_url" text NOT NULL,

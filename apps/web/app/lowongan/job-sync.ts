@@ -1,6 +1,10 @@
 'use client';
 
-import { mergeTracking, type JobTrackingEntry } from '@/lib/job-tracking';
+import {
+  isTrackingEntry,
+  mergeTracking,
+  type JobTrackingEntry,
+} from '@/lib/job-tracking';
 import { authClient } from '@/lib/sync/auth-client';
 import { APPLICATIONS_KEY, parseApplications } from './applications';
 import { SAVED_KEY } from './job-list-types';
@@ -9,8 +13,11 @@ import { SAVED_KEY } from './job-list-types';
  * Data lokal status lamaran dan bookmark, plus sinkron ke akun.
  * Kunci lama gencv:applications dan gencv:saved-jobs tetap ditulis
  * sebagai cermin. Kunci baru menyimpan jam ubah dan tombstone.
+ * Data lokal terikat akun pemiliknya: ganti akun tidak mengunggah
+ * data akun sebelumnya, data lokal diganti data akun baru.
  */
 export const TRACKING_KEY = 'gencv:job-tracking';
+export const TRACKING_OWNER_KEY = 'gencv:job-tracking-owner';
 export const TRACKING_EVENT = 'gencv:job-tracking-changed';
 
 function readTracking(): JobTrackingEntry[] {
@@ -18,35 +25,37 @@ function readTracking(): JobTrackingEntry[] {
     const parsed: unknown = JSON.parse(
       localStorage.getItem(TRACKING_KEY) ?? '[]',
     );
-    return Array.isArray(parsed)
-      ? parsed.filter(
-          (e): e is JobTrackingEntry =>
-            typeof e === 'object' && e !== null && 'jobUrl' in e,
-        )
-      : [];
+    return Array.isArray(parsed) ? parsed.filter(isTrackingEntry) : [];
   } catch {
     return [];
   }
 }
 
-/** Entri lokal, dengan migrasi data lama yang belum punya jam ubah. */
+/** Entri lokal, dengan migrasi data lama dari dua kunci sekaligus. */
 export function loadTracking(): JobTrackingEntry[] {
   const entries = readTracking();
-  const known = new Set(entries.map((e) => e.jobUrl));
-  const legacy: JobTrackingEntry[] = [];
+  const legacy = new Map<string, JobTrackingEntry>();
+  const legacyEntry = (jobUrl: string): JobTrackingEntry => {
+    const prev = legacy.get(jobUrl) ?? {
+      jobUrl,
+      status: null,
+      statusUpdatedAt: 0,
+      saved: false,
+      savedUpdatedAt: 0,
+    };
+    legacy.set(jobUrl, prev);
+    return prev;
+  };
   try {
     for (const [jobUrl, status] of parseApplications(
       localStorage.getItem(APPLICATIONS_KEY),
     )) {
-      if (!known.has(jobUrl)) {
-        legacy.push({
-          jobUrl,
-          status,
-          statusUpdatedAt: 1,
-          saved: false,
-          savedUpdatedAt: 0,
-        });
-        known.add(jobUrl);
+      const entry = legacyEntry(jobUrl);
+      entry.status = status;
+      entry.statusUpdatedAt = 1;
+      if (status === 'tersimpan') {
+        entry.saved = true;
+        entry.savedUpdatedAt = 1;
       }
     }
     const savedRaw: unknown = JSON.parse(
@@ -54,22 +63,17 @@ export function loadTracking(): JobTrackingEntry[] {
     );
     if (Array.isArray(savedRaw)) {
       for (const jobUrl of savedRaw) {
-        if (typeof jobUrl === 'string' && !known.has(jobUrl)) {
-          legacy.push({
-            jobUrl,
-            status: null,
-            statusUpdatedAt: 0,
-            saved: true,
-            savedUpdatedAt: 1,
-          });
-          known.add(jobUrl);
+        if (typeof jobUrl === 'string') {
+          const entry = legacyEntry(jobUrl);
+          entry.saved = true;
+          entry.savedUpdatedAt = 1;
         }
       }
     }
   } catch {
     // Data lama rusak: entri baru tetap dipakai.
   }
-  return mergeTracking(entries, legacy);
+  return mergeTracking(entries, [...legacy.values()]);
 }
 
 export function saveTracking(entries: JobTrackingEntry[]): void {
@@ -118,26 +122,45 @@ export function updateTracking(
 }
 
 let syncing: Promise<void> | null = null;
+let syncDirty = false;
 
-/** Satu putaran sinkron bila sudah masuk. Diam bila belum masuk atau luring. */
+/**
+ * Satu putaran sinkron bila sudah masuk. Diam bila belum masuk atau luring.
+ * Perubahan saat putaran berjalan memicu putaran berikutnya.
+ */
 export function syncTracking(): Promise<void> {
-  if (syncing) return syncing;
+  if (syncing) {
+    syncDirty = true;
+    return syncing;
+  }
   syncing = (async () => {
     try {
-      const session = await authClient.getSession();
-      if (!session.data?.user) return;
-      const response = await fetch('/api/applications', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ entries: loadTracking() }),
-      });
-      if (!response.ok) return;
-      const data = (await response.json()) as {
-        entries?: JobTrackingEntry[];
-      };
-      if (Array.isArray(data.entries)) {
-        saveTracking(mergeTracking(loadTracking(), data.entries));
-      }
+      do {
+        syncDirty = false;
+        const session = await authClient.getSession();
+        const userId = session.data?.user?.id;
+        if (!userId) return;
+        const owner = localStorage.getItem(TRACKING_OWNER_KEY);
+        const sameAccount = !owner || owner === userId;
+        const response = await fetch('/api/applications', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            entries: sameAccount ? loadTracking() : [],
+          }),
+        });
+        if (!response.ok) return;
+        const data = (await response.json()) as {
+          entries?: JobTrackingEntry[];
+        };
+        if (Array.isArray(data.entries)) {
+          const server = data.entries.filter(isTrackingEntry);
+          saveTracking(
+            sameAccount ? mergeTracking(loadTracking(), server) : server,
+          );
+          localStorage.setItem(TRACKING_OWNER_KEY, userId);
+        }
+      } while (syncDirty);
     } catch {
       // Luring: data lokal tetap sumber, putaran berikut mencoba lagi.
     } finally {

@@ -36,7 +36,7 @@ export async function POST(request: Request) {
         Date.parse(b.datePosted || b.lastChecked) -
         Date.parse(a.datePosted || a.lastChecked),
     )
-    .slice(0, 100)
+    .slice(0, 1000)
     .map((job) => {
       const slug = jobSlug(job);
       return {
@@ -49,7 +49,7 @@ export async function POST(request: Request) {
   const result = await sendDigest({
     store: drizzleSubscriberStore(db),
     origin: SITE_URL,
-    digestJobs,
+    digestJobs: feed ? digestJobs : undefined,
   });
   return Response.json(result);
 }
