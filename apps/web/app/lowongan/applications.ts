@@ -46,3 +46,31 @@ export function serializeApplications(
 ): string {
   return JSON.stringify(Object.fromEntries(map));
 }
+
+/**
+ * Status yang ditampilkan di kartu. Bookmark adalah satu-satunya sumber
+ * kebenaran untuk Tersimpan: status lama 'tersimpan' di peta tidak pernah
+ * mengalahkan bookmark. Status lain tampil apa adanya.
+ */
+export function displayStatus(
+  status: ApplicationStatus | undefined,
+  isSaved: boolean,
+): ApplicationStatus | '' {
+  if (status && status !== 'tersimpan') return status;
+  return isSaved ? 'tersimpan' : '';
+}
+
+/**
+ * URL yang benar-benar dilacak sebagai lamaran. Kunci lama 'tersimpan'
+ * bukan lamaran, bookmark yang menentukan, jadi tidak ikut terhitung
+ * dan tidak memunculkan lowongan di Lamaran Saya.
+ */
+export function trackedApplicationUrls(
+  map: Map<string, ApplicationStatus>,
+): Set<string> {
+  const urls = new Set<string>();
+  for (const [url, status] of map) {
+    if (status !== 'tersimpan') urls.add(url);
+  }
+  return urls;
+}

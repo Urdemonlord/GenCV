@@ -1,5 +1,6 @@
 'use client';
 
+import { displayStatus } from './applications';
 import type { HunterJob } from '@/lib/cv/hunter';
 import { JobCard } from './job-card';
 import { JobTabs } from './job-tabs';
@@ -129,20 +130,27 @@ export function JobResults({
                     application={{
                       // Satu sumber kebenaran untuk Tersimpan: bookmark.
                       // Status tersimpan mengikuti bookmark, bukan peta status.
-                      status:
-                        applications.applications.get(job.jobUrl) ??
-                        (savedJobs.saved.has(job.jobUrl) ? 'tersimpan' : ''),
+                      status: displayStatus(
+                        applications.applications.get(job.jobUrl),
+                        savedJobs.saved.has(job.jobUrl),
+                      ),
                       onChange: (status) => {
                         if (status === 'tersimpan') {
                           applications.setStatus(job.jobUrl, '');
                           if (!savedJobs.saved.has(job.jobUrl))
                             savedJobs.toggleSaved(job.jobUrl);
                         } else {
+                          const prev = applications.applications.get(
+                            job.jobUrl,
+                          );
                           applications.setStatus(job.jobUrl, status);
+                          // Kosongkan hanya mencabut bookmark bila yang
+                          // tampil sebelumnya memang Tersimpan, bukan
+                          // status lamaran seperti Sudah melamar.
                           if (
                             status === '' &&
-                            savedJobs.saved.has(job.jobUrl) &&
-                            !applications.applications.has(job.jobUrl)
+                            (!prev || prev === 'tersimpan') &&
+                            savedJobs.saved.has(job.jobUrl)
                           )
                             savedJobs.toggleSaved(job.jobUrl);
                         }
