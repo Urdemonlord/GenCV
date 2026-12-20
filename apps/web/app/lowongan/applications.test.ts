@@ -3,6 +3,7 @@ import {
   displayStatus,
   parseApplications,
   serializeApplications,
+  trackedApplicationUrls,
 } from './applications';
 
 describe('status lamaran', () => {
@@ -42,5 +43,21 @@ describe('status lamaran', () => {
     expect(displayStatus('melamar', true)).toBe('melamar');
     expect(displayStatus('melamar', false)).toBe('melamar');
     expect(displayStatus('diterima', false)).toBe('diterima');
+  });
+
+  it('kunci lama tersimpan tidak masuk lamaran terlacak', () => {
+    const map = new Map([
+      ['https://example.com/1', 'tersimpan' as const],
+      ['https://example.com/2', 'melamar' as const],
+      ['https://example.com/3', 'dipanggil' as const],
+    ]);
+    expect([...trackedApplicationUrls(map)]).toEqual([
+      'https://example.com/2',
+      'https://example.com/3',
+    ]);
+    // Hitungan Lamaran Saya: terlacak gabung bookmark, kunci lama
+    // tanpa bookmark tidak terhitung.
+    const saved = new Set(['https://example.com/3']);
+    expect(new Set([...trackedApplicationUrls(map), ...saved]).size).toBe(2);
   });
 });

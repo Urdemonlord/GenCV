@@ -140,8 +140,18 @@ export function JobResults({
                           if (!savedJobs.saved.has(job.jobUrl))
                             savedJobs.toggleSaved(job.jobUrl);
                         } else {
+                          const prev = applications.applications.get(
+                            job.jobUrl,
+                          );
                           applications.setStatus(job.jobUrl, status);
-                          if (status === '' && savedJobs.saved.has(job.jobUrl))
+                          // Kosongkan hanya mencabut bookmark bila yang
+                          // tampil sebelumnya memang Tersimpan, bukan
+                          // status lamaran seperti Sudah melamar.
+                          if (
+                            status === '' &&
+                            (!prev || prev === 'tersimpan') &&
+                            savedJobs.saved.has(job.jobUrl)
+                          )
                             savedJobs.toggleSaved(job.jobUrl);
                         }
                       },

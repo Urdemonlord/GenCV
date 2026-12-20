@@ -59,3 +59,18 @@ export function displayStatus(
   if (status && status !== 'tersimpan') return status;
   return isSaved ? 'tersimpan' : '';
 }
+
+/**
+ * URL yang benar-benar dilacak sebagai lamaran. Kunci lama 'tersimpan'
+ * bukan lamaran, bookmark yang menentukan, jadi tidak ikut terhitung
+ * dan tidak memunculkan lowongan di Lamaran Saya.
+ */
+export function trackedApplicationUrls(
+  map: Map<string, ApplicationStatus>,
+): Set<string> {
+  const urls = new Set<string>();
+  for (const [url, status] of map) {
+    if (status !== 'tersimpan') urls.add(url);
+  }
+  return urls;
+}

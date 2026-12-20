@@ -13,6 +13,7 @@ import { useJobFilters } from './use-job-filters';
 import { useJobScores } from './use-job-scores';
 import { useSavedJobs } from './use-saved-jobs';
 import { useApplications } from './use-applications';
+import { trackedApplicationUrls } from './applications';
 import {
   PAGE_SIZE,
   type InitialFeed,
@@ -108,7 +109,7 @@ export function JobList({
           experienceFilter: filters.experienceFilter,
           sourceFilter: filters.sourceFilter,
           salaryFilter: filters.salaryFilter,
-          tracked: new Set(applications.applications.keys()),
+          tracked: trackedApplicationUrls(applications.applications),
           tab: filters.tab,
           sort: filters.sort,
           variant,
@@ -153,7 +154,7 @@ export function JobList({
               savedCount={savedJobs.saved.size}
               applicationsCount={
                 new Set([
-                  ...applications.applications.keys(),
+                  ...trackedApplicationUrls(applications.applications),
                   ...savedJobs.saved,
                 ]).size
               }
