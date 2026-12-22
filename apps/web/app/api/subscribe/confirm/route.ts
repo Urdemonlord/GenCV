@@ -31,7 +31,7 @@ export function GET(request: Request) {
   const token = new URL(request.url).searchParams.get('token') ?? '';
   return page(
     'Konfirmasi langganan',
-    `<p>Tekan tombol ini untuk mulai menerima kabar lowongan baru Ayo Kerja seminggu sekali.</p><form method="post" action="/api/subscribe/confirm"><input type="hidden" name="token" value="${escapeHtml(token)}"><button type="submit" style="min-height:44px;padding:0 1.5rem;border:0;border-radius:14px;background:#0035ad;color:#fff;font-weight:800;cursor:pointer">Ya, konfirmasi langganan</button></form>`,
+    `<p>Tekan tombol ini untuk mulai menerima kabar lowongan baru Ayo Kerja sesuai pilihan frekuensimu.</p><form method="post" action="/api/subscribe/confirm"><input type="hidden" name="token" value="${escapeHtml(token)}"><button type="submit" style="min-height:44px;padding:0 1.5rem;border:0;border-radius:14px;background:#0035ad;color:#fff;font-weight:800;cursor:pointer">Ya, konfirmasi langganan</button></form>`,
   );
 }
 

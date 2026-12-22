@@ -40,7 +40,7 @@ export default async function LowonganPage({
             className="bg-primary px-4 py-3 text-center text-sm font-extrabold text-white"
           >
             Berhasil berlangganan. Kabar lowongan baru akan masuk ke email kamu
-            seminggu sekali.
+            sesuai pilihan frekuensimu.
           </p>
         )}
         <JobList

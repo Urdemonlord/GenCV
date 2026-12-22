@@ -138,6 +138,7 @@ export function useJobFeed(initialFeed: InitialFeed | null): JobFeed {
       ? {
           tabCounts: initialFeed.tabCounts,
           sourceCounts: initialFeed.sourceCounts,
+          stats: initialFeed.stats,
         }
       : null,
     loadFeed,

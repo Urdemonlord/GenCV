@@ -239,11 +239,17 @@ export const subscribers = pgTable(
       withTimezone: true,
     }),
     unsubscribeTokenHash: text('unsubscribe_token_hash'),
-    /** ISO week key (YYYY-Www) of the last digest sent, so a rerun never double-sends. */
+    /** Last digest period sent: ISO week (YYYY-Www) weekly, Jakarta date daily. A rerun never double-sends. */
     lastDigestWeek: text('last_digest_week'),
     /** Alert keywords, comma joined lowercase. Null means all new jobs. */
     keywords: text('keywords'),
     pendingKeywords: text('pending_keywords'),
+    /** Digest frequency. Old rows default to weekly (migration 0008). */
+    frequency: text('frequency').notNull().default('weekly'),
+    pendingFrequency: text('pending_frequency'),
+    /** Alert city, lowercase. Null means all cities. */
+    city: text('city'),
+    pendingCity: text('pending_city'),
     /** Last confirm email sent, for the per-address resend cooldown. */
     lastConfirmSentAt: timestamp('last_confirm_sent_at', {
       withTimezone: true,
@@ -256,6 +262,14 @@ export const subscribers = pgTable(
     check(
       'subscribers_status',
       sql`${table.status} in ('pending', 'confirmed', 'unsubscribed')`,
+    ),
+    check(
+      'subscribers_frequency',
+      sql`${table.frequency} in ('weekly', 'daily')`,
+    ),
+    check(
+      'subscribers_pending_frequency',
+      sql`${table.pendingFrequency} is null or ${table.pendingFrequency} in ('weekly', 'daily')`,
     ),
   ],
 );

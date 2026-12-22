@@ -1,5 +1,5 @@
 import { fetchHunterFeed } from '@/lib/cv/hunter-feed';
-import { countSources, countTabs } from './job-filters';
+import { countFeedStats, countSources, countTabs } from './job-filters';
 import { isRemoteJob } from './job-meta';
 import type { InitialFeed, JobListVariant } from './job-list-types';
 
@@ -23,5 +23,6 @@ export async function fetchInitialFeed(
     skipped: feed.skipped,
     tabCounts: countTabs(feed.jobs, variant),
     sourceCounts: countSources(feed.jobs, variant),
+    stats: countFeedStats(feed.jobs, variant),
   };
 }

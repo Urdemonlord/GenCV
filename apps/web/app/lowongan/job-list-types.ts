@@ -4,6 +4,7 @@ import type { HunterJob } from '@/lib/cv/hunter';
 import type { CV } from '@/lib/cv/model';
 import type { CvSummary } from '@/lib/cv/storage';
 import type { HunterParseResult } from '@/lib/cv/hunter';
+import type { FeedStats } from './job-filters';
 
 export type Tab = 'all' | 'remote' | 'full-time' | 'part-time' | 'internship';
 export type Sort = 'relevant' | 'newest' | 'title';
@@ -65,6 +66,8 @@ export interface JobFilters {
   setSourceFilter: (value: string) => void;
   salaryFilter: string;
   setSalaryFilter: (value: string) => void;
+  requirementFilter: string;
+  setRequirementFilter: (value: string) => void;
   tab: Tab;
   setTab: (tab: Tab) => void;
   sort: Sort;
@@ -99,6 +102,7 @@ export interface JobFeed {
   serverCounts: {
     tabCounts: Record<Tab, number>;
     sourceCounts: [string, number][];
+    stats: FeedStats;
   } | null;
   loadFeed: () => void;
   importFile: (file: File | undefined) => void;
@@ -115,6 +119,8 @@ export interface InitialFeed {
   skipped: number;
   tabCounts: Record<Tab, number>;
   sourceCounts: [string, number][];
+  /** Angka seluruh feed dari server untuk seksi kepercayaan. */
+  stats: FeedStats;
 }
 
 /** Lowongan tersimpan di perangkat ini, dimiliki hook useSavedJobs. */

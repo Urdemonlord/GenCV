@@ -4,7 +4,11 @@ import {
   confirmSubscribe,
   hashToken,
   isDigestAuthorized,
+  jakartaDate,
   jakartaIsoWeek,
+  jobMatchesCity,
+  normalizeCity,
+  normalizeFrequency,
   digestBodyText,
   jobMatchesKeywords,
   normalizeKeywords,
@@ -41,9 +45,14 @@ function fakeStore(seed: Subscriber[] = []): SubscriberStore & {
       const row = rows.find((r) => r.id === id);
       if (row) Object.assign(row, patch);
     },
-    async listConfirmed(limit, week) {
+    async listConfirmed(limit, period, frequency) {
       return rows
-        .filter((r) => r.status === 'confirmed' && r.lastDigestWeek !== week)
+        .filter(
+          (r) =>
+            r.status === 'confirmed' &&
+            r.frequency === frequency &&
+            r.lastDigestWeek !== period,
+        )
         .sort(
           (a, b) =>
             a.createdAt.getTime() - b.createdAt.getTime() ||
@@ -51,18 +60,26 @@ function fakeStore(seed: Subscriber[] = []): SubscriberStore & {
         )
         .slice(0, limit);
     },
-    async claimDigest(id, week, unsubscribeTokenHash) {
+    async claimDigest(id, period, unsubscribeTokenHash, frequency) {
       const row = rows.find((r) => r.id === id);
-      if (!row || row.status !== 'confirmed' || row.lastDigestWeek === week) {
+      if (
+        !row ||
+        row.status !== 'confirmed' ||
+        row.frequency !== frequency ||
+        row.lastDigestWeek === period
+      ) {
         return false;
       }
       row.unsubscribeTokenHash = unsubscribeTokenHash;
-      row.lastDigestWeek = week;
+      row.lastDigestWeek = period;
       return true;
     },
-    async countDigestSent(week) {
+    async countDigestSent(period, frequency) {
       return rows.filter(
-        (r) => r.status === 'confirmed' && r.lastDigestWeek === week,
+        (r) =>
+          r.status === 'confirmed' &&
+          r.frequency === frequency &&
+          r.lastDigestWeek === period,
       ).length;
     },
   };
@@ -79,6 +96,10 @@ function confirmedRow(patch: Partial<Subscriber> = {}): Subscriber {
     lastDigestWeek: null,
     keywords: null,
     pendingKeywords: null,
+    frequency: 'weekly',
+    pendingFrequency: null,
+    city: null,
+    pendingCity: null,
     lastConfirmSentAt: null,
     createdAt: new Date('2026-12-01T00:00:00Z'),
     confirmedAt: new Date('2026-12-01T00:00:00Z'),
@@ -254,7 +275,14 @@ describe('sendDigest', () => {
       now,
       digestJobs: [],
     });
-    expect(first).toEqual({ week: '2026-W51', sent: 2, skipped: 0, failed: 0 });
+    expect(first).toEqual({
+      frequency: 'weekly',
+      period: '2026-W51',
+      week: '2026-W51',
+      sent: 2,
+      skipped: 0,
+      failed: 0,
+    });
     expect(send.mock.calls[0][0].templateId).toBe('jobs.digest');
     expect(send.mock.calls[0][0].idempotencyKey).toBe('digest-2026-W51-sub-1');
     expect(send.mock.calls[0][0].url).toContain('/kabar?token=');
@@ -267,6 +295,8 @@ describe('sendDigest', () => {
       digestJobs: [],
     });
     expect(second).toEqual({
+      frequency: 'weekly',
+      period: '2026-W51',
       week: '2026-W51',
       sent: 0,
       skipped: 2,
@@ -286,6 +316,8 @@ describe('sendDigest', () => {
       digestJobs: [],
     });
     expect(result).toEqual({
+      frequency: 'weekly',
+      period: '2026-W51',
       week: '2026-W51',
       sent: 0,
       skipped: 0,
@@ -345,6 +377,8 @@ describe('sendDigest', () => {
       digestJobs: [],
     });
     expect(second).toEqual({
+      frequency: 'weekly',
+      period: '2026-W51',
       week: '2026-W51',
       sent: 5,
       skipped: 500,
@@ -601,5 +635,221 @@ describe('nit digest dan kata kunci', () => {
       confirmSubscribe(token, { store, origin: ORIGIN }),
     ).resolves.toBe(true);
     expect(store.rows[0].keywords).toBeNull();
+  });
+});
+
+describe('frekuensi harian dan mingguan', () => {
+  const now = new Date('2026-12-23T02:00:00Z'); // Rabu 09.00 WIB
+
+  it('normalizeFrequency dan jakartaDate', () => {
+    expect(normalizeFrequency('daily')).toBe('daily');
+    expect(normalizeFrequency('harian')).toBe('daily');
+    expect(normalizeFrequency('weekly')).toBe('weekly');
+    expect(normalizeFrequency('mingguan')).toBe('weekly');
+    expect(normalizeFrequency('bulanan')).toBeNull();
+    expect(normalizeFrequency(undefined)).toBeNull();
+    expect(jakartaDate(now)).toBe('2026-12-23');
+    // 23.30 WIB masih tanggal yang sama, 00.30 WIB besoknya.
+    expect(jakartaDate(new Date('2026-12-23T16:30:00Z'))).toBe('2026-12-23');
+    expect(jakartaDate(new Date('2026-12-23T17:30:00Z'))).toBe('2026-12-24');
+  });
+
+  it('harian idempoten per tanggal, besok kirim lagi', async () => {
+    const store = fakeStore([confirmedRow({ frequency: 'daily' })]);
+    const send = vi.fn<SendTemplate>(async () => true);
+    const first = await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now,
+      digestJobs: [],
+      frequency: 'daily',
+    });
+    expect(first).toEqual({
+      frequency: 'daily',
+      period: '2026-12-23',
+      week: '2026-12-23',
+      sent: 1,
+      skipped: 0,
+      failed: 0,
+    });
+    expect(send.mock.calls[0][0].idempotencyKey).toBe(
+      'digest-2026-12-23-sub-1',
+    );
+    const rerun = await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now,
+      digestJobs: [],
+      frequency: 'daily',
+    });
+    expect(rerun.sent).toBe(0);
+    expect(rerun.skipped).toBe(1);
+    const tomorrow = await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now: new Date(now.getTime() + 24 * 60 * 60_000),
+      digestJobs: [],
+      frequency: 'daily',
+    });
+    expect(tomorrow.sent).toBe(1);
+    expect(tomorrow.period).toBe('2026-12-24');
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('run harian tidak menyentuh pelanggan mingguan, dan sebaliknya', async () => {
+    const store = fakeStore([
+      confirmedRow({ id: 'harian', email: 'h@contoh.com', frequency: 'daily' }),
+      confirmedRow({ id: 'mingguan', email: 'm@contoh.com' }),
+    ]);
+    const send = vi.fn<SendTemplate>(async () => true);
+    const daily = await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now,
+      digestJobs: [],
+      frequency: 'daily',
+    });
+    expect(daily.sent).toBe(1);
+    expect(send.mock.calls[0][0].email).toBe('h@contoh.com');
+    const weekly = await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now,
+      digestJobs: [],
+    });
+    expect(weekly.sent).toBe(1);
+    expect(send.mock.calls[1][0].email).toBe('m@contoh.com');
+    // Rerun dua-duanya di periode sama: tidak ada kiriman dobel.
+    const dailyAgain = await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now,
+      digestJobs: [],
+      frequency: 'daily',
+    });
+    const weeklyAgain = await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now,
+      digestJobs: [],
+    });
+    expect(dailyAgain.sent + weeklyAgain.sent).toBe(0);
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('default mingguan untuk pelanggan lama tanpa pilihan', async () => {
+    const store = fakeStore();
+    const send = vi.fn<SendTemplate>(async () => true);
+    await requestSubscribe('user@contoh.com', { store, origin: ORIGIN, send });
+    expect(store.rows[0].frequency).toBe('weekly');
+    expect(store.rows[0].city).toBeNull();
+  });
+
+  it('pilihan harian dan kota tersimpan saat daftar, berlaku setelah konfirmasi', async () => {
+    const store = fakeStore();
+    const send = vi.fn<SendTemplate>(async () => true);
+    await requestSubscribe(
+      'user@contoh.com',
+      { store, origin: ORIGIN, send },
+      'golang',
+      {
+        frequency: 'daily',
+        city: ' Jakarta ',
+      },
+    );
+    expect(store.rows[0].status).toBe('pending');
+    expect(store.rows[0].frequency).toBe('daily');
+    expect(store.rows[0].city).toBe('jakarta');
+    const token =
+      new URL(send.mock.calls[0][0].url).searchParams.get('token') ?? '';
+    await expect(
+      confirmSubscribe(token, { store, origin: ORIGIN }),
+    ).resolves.toBe(true);
+    expect(store.rows[0].status).toBe('confirmed');
+    expect(store.rows[0].frequency).toBe('daily');
+  });
+
+  it('ganti frekuensi pelanggan terkonfirmasi butuh konfirmasi email', async () => {
+    const store = fakeStore([confirmedRow()]);
+    let confirmUrl = '';
+    const send = vi.fn<SendTemplate>(async (input) => {
+      confirmUrl = input.url;
+      return true;
+    });
+    await requestSubscribe(
+      store.rows[0].email,
+      { store, origin: ORIGIN, send },
+      '',
+      { frequency: 'daily', city: 'Bandung' },
+    );
+    // Belum klik: frekuensi lama tetap berlaku.
+    expect(store.rows[0].frequency).toBe('weekly');
+    expect(store.rows[0].pendingFrequency).toBe('daily');
+    expect(store.rows[0].pendingCity).toBe('bandung');
+    expect(send).toHaveBeenCalledTimes(1);
+    const token = new URL(confirmUrl).searchParams.get('token');
+    await expect(
+      confirmSubscribe(token, { store, origin: ORIGIN }),
+    ).resolves.toBe(true);
+    expect(store.rows[0].frequency).toBe('daily');
+    expect(store.rows[0].city).toBe('bandung');
+    expect(store.rows[0].pendingFrequency).toBeNull();
+  });
+
+  it('email saja ke pelanggan harian tidak mengubah preferensinya', async () => {
+    const store = fakeStore([
+      confirmedRow({ frequency: 'daily', city: 'jakarta', keywords: 'golang' }),
+    ]);
+    const send = vi.fn<SendTemplate>(async () => true);
+    await requestSubscribe('user@contoh.com', { store, origin: ORIGIN, send });
+    expect(send).not.toHaveBeenCalled();
+    expect(store.rows[0].frequency).toBe('daily');
+    expect(store.rows[0].city).toBe('jakarta');
+  });
+
+  it('kota menyaring badan email dan tautan kabar', async () => {
+    expect(normalizeCity(' Jakarta Selatan ')).toBe('jakarta selatan');
+    expect(normalizeCity('x')).toBeNull();
+    expect(normalizeCity('jakarta123')).toBeNull();
+    expect(jobMatchesCity('Jakarta, Indonesia', 'jakarta')).toBe(true);
+    expect(jobMatchesCity('Bandung, Indonesia', 'jakarta')).toBe(false);
+    expect(jobMatchesCity('Remote', null)).toBe(true);
+    const store = fakeStore([
+      confirmedRow({ frequency: 'daily', city: 'jakarta' }),
+    ]);
+    const send = vi.fn<SendTemplate>(async () => true);
+    await sendDigest({
+      store,
+      origin: ORIGIN,
+      send,
+      now,
+      frequency: 'daily',
+      digestJobs: [
+        {
+          title: 'Backend',
+          company: 'Acme',
+          description: '',
+          location: 'Jakarta, Indonesia',
+          url: 'https://ayokerja.meowlabs.id/lowongan/a',
+        },
+        {
+          title: 'Frontend',
+          company: 'Beta',
+          description: '',
+          location: 'Bandung, Indonesia',
+          url: 'https://ayokerja.meowlabs.id/lowongan/b',
+        },
+      ],
+    });
+    expect(send.mock.calls[0][0].bodyText).toContain('Backend');
+    expect(send.mock.calls[0][0].bodyText).not.toContain('Frontend');
+    expect(send.mock.calls[0][0].url).toContain('kota=jakarta');
   });
 });
