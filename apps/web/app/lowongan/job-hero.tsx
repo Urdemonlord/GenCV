@@ -103,15 +103,15 @@ export function JobHero({
           </label>
           <label className="flex min-h-[46px] items-center gap-1.5 rounded-[13px] border-[1.5px] border-primary px-2.5 text-xs font-extrabold text-primary sm:min-h-[54px] sm:gap-2 sm:px-3 sm:text-[13px]">
             <MapPin className="size-4 shrink-0" aria-hidden="true" />
-            <span className="sr-only">Filter lokasi</span>
+            <span className="sr-only">Filter cara kerja</span>
             <select
               value={filters.locationFilter}
               onChange={(e) => filters.setLocationFilter(e.target.value)}
               className={filterSelectClass}
             >
-              <option value="">Lokasi</option>
+              <option value="">Cara Kerja: Semua</option>
               <option value="remote">Remote</option>
-              <option value="indonesia">Indonesia</option>
+              <option value="onsite">Onsite</option>
             </select>
             <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
           </label>

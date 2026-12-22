@@ -223,6 +223,7 @@ export function JobCard({
               Remote
             </span>
           ) : null}
+          <span className={META}>{isRemoteJob(job) ? 'Remote' : 'Onsite'}</span>
           {type && (
             <span className={META}>
               <Briefcase className={META_ICON} aria-hidden="true" />

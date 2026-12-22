@@ -88,7 +88,7 @@ export default async function JobDetailPage({
                   {job.company}
                 </p>
                 <p className="mt-2 text-sm font-semibold text-foreground-soft">
-                  {[job.location, job.jobType, job.isRemote ? 'Remote' : '']
+                  {[job.location, job.jobType, job.isRemote ? 'Remote' : 'Onsite']
                     .filter(Boolean)
                     .join(' · ')}
                 </p>

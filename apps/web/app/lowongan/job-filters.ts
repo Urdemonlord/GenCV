@@ -162,11 +162,7 @@ export function filterAndSortJobs(
     )
       return false;
     if (input.locationFilter === 'remote' && !isRemoteJob(job)) return false;
-    if (
-      input.locationFilter === 'indonesia' &&
-      !job.location.toLowerCase().includes('indonesia')
-    )
-      return false;
+    if (input.locationFilter === 'onsite' && isRemoteJob(job)) return false;
     const type = normalizedType(job);
     if (input.typeFilter === 'full-time' && type !== 'full-time') return false;
     if (input.typeFilter === 'part-time' && type !== 'part-time') return false;
