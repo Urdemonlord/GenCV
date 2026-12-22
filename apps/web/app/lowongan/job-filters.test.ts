@@ -265,10 +265,7 @@ describe('filterAndSortJobs', () => {
         { ...BASE_INPUT, locationFilter: 'onsite' },
         scores,
       ).map((j) => j.jobUrl),
-    ).toEqual([
-      'https://example.com/jobs/1',
-      'https://example.com/jobs/3',
-    ]);
+    ).toEqual(['https://example.com/jobs/1', 'https://example.com/jobs/3']);
   });
   it('sort newest menaruh tanggal tak terurai paling akhir', () => {
     const mixed = [
