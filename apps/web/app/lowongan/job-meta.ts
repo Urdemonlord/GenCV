@@ -18,6 +18,8 @@ const SITE_NAMES: Record<string, string> = {
   google: 'Google',
   jobstreet: 'JobStreet',
   glints: 'Glints',
+  wellfound: 'Wellfound',
+  remoteok: 'Remote OK',
 };
 
 export function siteName(site: string) {
