@@ -20,6 +20,10 @@ const SITE_NAMES: Record<string, string> = {
   glints: 'Glints',
   wellfound: 'Wellfound',
   remoteok: 'Remote OK',
+  kalibrr: 'Kalibrr',
+  kitalulus: 'KitaLulus',
+  karir: 'Karir.com',
+  pintarnya: 'Pintarnya',
 };
 
 export function siteName(site: string) {

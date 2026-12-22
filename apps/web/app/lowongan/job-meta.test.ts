@@ -9,6 +9,10 @@ describe('siteName', () => {
     expect(siteName('indeed')).toBe('Indeed');
     expect(siteName('wellfound')).toBe('Wellfound');
     expect(siteName('remoteok')).toBe('Remote OK');
+    expect(siteName('kalibrr')).toBe('Kalibrr');
+    expect(siteName('kitalulus')).toBe('KitaLulus');
+    expect(siteName('karir')).toBe('Karir.com');
+    expect(siteName('pintarnya')).toBe('Pintarnya');
   });
 
   it('is case-insensitive and falls back for unknown sources', () => {
