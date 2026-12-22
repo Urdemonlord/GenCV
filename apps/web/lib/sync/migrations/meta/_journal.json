@@ -57,6 +57,13 @@
       "when": 1797700000000,
       "tag": "0007_job_applications_keywords",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797800000000,
+      "tag": "0008_subscriber_frequency_city",
+      "breakpoints": true
     }
   ]
 }

@@ -7,17 +7,23 @@ import { SiteFooter } from '../components/landing/sections';
 import { SiteHeader } from '../components/landing/site-header';
 import { CompanyLogo } from '../lowongan/job-card';
 import { postedTime } from '../lowongan/job-filters';
-import { jobMatchesKeywords, normalizeKeywords } from '@/lib/subscribe';
+import {
+  jobMatchesCity,
+  jobMatchesKeywords,
+  normalizeCity,
+  normalizeKeywords,
+} from '@/lib/subscribe';
 import { formatCheckedDate, siteName } from '../lowongan/job-meta';
 
 /**
- * Kabar lowongan minggu ini: 10 lowongan terbaru dari feed.
- * Tautan email mingguan membuka halaman ini.
+ * Kabar lowongan terbaru: 10 lowongan terbaru dari feed.
+ * Tautan email mingguan dan harian membuka halaman ini, dengan saringan
+ * kata kunci (?kata=) dan kota (?kota=) milik pelanggan.
  */
 export const metadata: Metadata = pageMetadata({
-  title: 'Kabar Lowongan Minggu Ini',
+  title: 'Kabar Lowongan Terbaru',
   description:
-    'Sepuluh lowongan terbaru minggu ini dari LinkedIn, JobStreet, dan Glints. Cek kecocokan CV kamu untuk tiap lowongan.',
+    'Sepuluh lowongan terbaru dari LinkedIn, JobStreet, dan Glints. Cek kecocokan CV kamu untuk tiap lowongan.',
   path: '/kabar',
 });
 
@@ -26,13 +32,15 @@ export const dynamic = 'force-dynamic';
 export default async function KabarPage({
   searchParams,
 }: {
-  searchParams: Promise<{ token?: string; kata?: string }>;
+  searchParams: Promise<{ token?: string; kata?: string; kota?: string }>;
 }) {
-  const { token, kata } = await searchParams;
+  const { token, kata, kota } = await searchParams;
   const keywords = normalizeKeywords(kata ?? '');
+  const city = normalizeCity(kota ?? '');
   const feed = await fetchHunterFeed();
   const jobs = [...(feed?.jobs ?? [])]
     .filter((job) => jobMatchesKeywords(job, keywords))
+    .filter((job) => jobMatchesCity(job.location, city))
     .sort((a, b) => postedTime(b) - postedTime(a))
     .slice(0, 10);
 
@@ -41,10 +49,10 @@ export default async function KabarPage({
       <SiteHeader />
       <main className="bg-primary py-8 text-white lg:py-12">
         <div className="mx-auto max-w-[900px] px-4">
-          <h1 className="text-3xl font-black">Kabar lowongan minggu ini</h1>
+          <h1 className="text-3xl font-black">Kabar lowongan terbaru</h1>
           <p className="mt-2 max-w-[640px] text-white/85">
-            {keywords
-              ? `${jobs.length} lowongan terbaru yang cocok dengan kata kunci ${keywords}.`
+            {keywords || city
+              ? `${jobs.length} lowongan terbaru yang cocok${keywords ? ` dengan kata kunci ${keywords}` : ''}${city ? ` di kota ${city}` : ''}.`
               : 'Sepuluh lowongan terbaru.'}{' '}
             Buka satu lowongan untuk melihat isi lengkapnya dan kecocokan CV
             kamu.
@@ -96,9 +104,13 @@ export default async function KabarPage({
                         {job.company}
                         {job.location ? ` · ${job.location}` : ''}
                       </p>
-                      {salary && (
-                        <p className="mt-1 text-xs font-black text-primary">
-                          {salary}
+                      {salary ? (
+                        <p className="mt-2 inline-flex rounded-full bg-brand-accent px-3 py-1.5 text-sm font-black text-primary">
+                          Gaji: {salary}
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-xs font-semibold text-muted-foreground">
+                          Gaji tidak dicantumkan perusahaan.
                         </p>
                       )}
                       <p className="mt-1 text-[10px] text-muted-foreground">

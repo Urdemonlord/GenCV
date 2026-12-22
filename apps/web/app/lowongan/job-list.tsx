@@ -1,8 +1,14 @@
 'use client';
 
 import { useMemo } from 'react';
-import { countSources, countTabs, filterAndSortJobs } from './job-filters';
+import {
+  countFeedStats,
+  countSources,
+  countTabs,
+  filterAndSortJobs,
+} from './job-filters';
 import { JobHero } from './job-hero';
+import { JobTrust } from './job-trust';
 import { JobSidebar } from './job-sidebar';
 import { JobResults } from './job-results';
 import { JobMatchBanner } from './job-result-states';
@@ -96,6 +102,16 @@ export function JobList({
         : countSources(feed.jobs ?? [], variant),
     [feed.jobs, feed.complete, feed.serverCounts, variant],
   );
+  // Angka kepercayaan dari feed yang dimuat: server menghitung seluruh
+  // feed, browser menghitung ulang setelah feed lengkap tiba. Potongan
+  // awal 24 tidak pernah jadi angka.
+  const stats = useMemo(
+    () =>
+      feed.complete && feed.jobs
+        ? countFeedStats(feed.jobs, variant)
+        : (feed.serverCounts?.stats ?? null),
+    [feed.jobs, feed.complete, feed.serverCounts, variant],
+  );
   const visibleJobs = useMemo(
     () =>
       filterAndSortJobs(
@@ -109,6 +125,7 @@ export function JobList({
           experienceFilter: filters.experienceFilter,
           sourceFilter: filters.sourceFilter,
           salaryFilter: filters.salaryFilter,
+          requirementFilter: filters.requirementFilter,
           tracked: trackedApplicationUrls(applications.applications),
           tab: filters.tab,
           sort: filters.sort,
@@ -126,6 +143,7 @@ export function JobList({
       filters.experienceFilter,
       filters.sourceFilter,
       filters.salaryFilter,
+      filters.requirementFilter,
       applications.applications,
       filters.tab,
       filters.sort,
@@ -142,6 +160,7 @@ export function JobList({
         filters={filters}
         sourceCounts={sourceCounts}
       />
+      <JobTrust stats={stats} variant={variant} />
 
       {/* Seksi hasil ala mockup: latar biru, kartu putih. */}
       <section className="bg-primary py-7 text-white lg:py-10">

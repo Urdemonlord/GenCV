@@ -96,8 +96,14 @@ export default async function JobDetailPage({
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
-                {salary && (
-                  <p className="mt-2 font-black text-primary">{salary}</p>
+                {salary ? (
+                  <p className="mt-3 inline-flex rounded-full bg-brand-accent px-3 py-1.5 text-base font-black text-primary">
+                    Gaji: {salary}
+                  </p>
+                ) : (
+                  <p className="mt-2 text-sm font-semibold text-muted-foreground">
+                    Gaji tidak dicantumkan perusahaan.
+                  </p>
                 )}
                 <p className="mt-2 text-xs text-muted-foreground">
                   Sumber: {siteName(job.site)}

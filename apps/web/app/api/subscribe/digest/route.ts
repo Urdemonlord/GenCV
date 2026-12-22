@@ -5,15 +5,18 @@ import { jobSlug } from '@/lib/cv/hunter';
 import {
   drizzleSubscriberStore,
   isDigestAuthorized,
+  normalizeFrequency,
   sendDigest,
 } from '@/lib/subscribe';
 
 /**
- * Sends this week's new-jobs digest to confirmed subscribers.
+ * Sends the new-jobs digest to confirmed subscribers of one frequency.
  * `POST` with `Authorization: Bearer <DIGEST_TOKEN>`, its own gate, separate from
- * the read-only STATS_TOKEN.
- * Without the token this answers 404. Safe to rerun in the same week: subscribers
- * already sent are skipped, and IRIS deduplicates on a deterministic key.
+ * the read-only STATS_TOKEN. Body `{"frequency":"daily"}` for the daily cron,
+ * `{"frequency":"weekly"}` or no body for the weekly cron (old behaviour).
+ * Without the token this answers 404. Safe to rerun in the same period:
+ * subscribers already sent are skipped, and IRIS deduplicates on a
+ * deterministic key. A daily run never sends to weekly subscribers.
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,6 +24,22 @@ export const dynamic = 'force-dynamic';
 export async function POST(request: Request) {
   if (!isDigestAuthorized(request.headers.get('authorization'))) {
     return new Response(null, { status: 404 });
+  }
+  let frequencyRaw: unknown =
+    new URL(request.url).searchParams.get('frequency') ?? undefined;
+  try {
+    const body = (await request.json()) as { frequency?: unknown } | null;
+    if (body?.frequency !== undefined) frequencyRaw = body.frequency;
+  } catch {
+    // Badan kosong berarti mingguan, perilaku cron lama.
+  }
+  const frequency =
+    frequencyRaw === undefined ? 'weekly' : normalizeFrequency(frequencyRaw);
+  if (!frequency) {
+    return Response.json(
+      { error: 'Frekuensi harus daily atau weekly.' },
+      { status: 400 },
+    );
   }
   const db = getDb();
   if (!db) {
@@ -43,6 +62,7 @@ export async function POST(request: Request) {
         title: job.title,
         company: job.company,
         description: job.description,
+        location: job.location,
         url: slug ? `${SITE_URL}/lowongan/${slug}` : job.jobUrl,
       };
     });
@@ -50,6 +70,7 @@ export async function POST(request: Request) {
     store: drizzleSubscriberStore(db),
     origin: SITE_URL,
     digestJobs: feed ? digestJobs : undefined,
+    frequency,
   });
   return Response.json(result);
 }

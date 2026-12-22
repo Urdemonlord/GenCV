@@ -15,7 +15,7 @@ import {
 } from './sync/email';
 
 /**
- * Weekly new-jobs digest by email, double opt-in.
+ * New-jobs digest by email, weekly or daily, double opt-in.
  *
  * A subscribe request always answers the same way, whether the address is new, pending,
  * confirmed, or invalid mail delivery is down. Only a confirmed address receives the
@@ -32,6 +32,9 @@ import {
 
 export type SubscriberStatus = 'pending' | 'confirmed' | 'unsubscribed';
 
+/** Frekuensi kabar. Baris lama tanpa kolom ini berarti mingguan. */
+export type DigestFrequency = 'weekly' | 'daily';
+
 export interface Subscriber {
   id: string;
   email: string;
@@ -39,9 +42,19 @@ export interface Subscriber {
   confirmTokenHash: string | null;
   confirmTokenExpiresAt: Date | null;
   unsubscribeTokenHash: string | null;
+  /**
+   * Periode digest terakhir terkirim: minggu ISO (2026-W51) untuk mingguan,
+   * tanggal Jakarta (2026-12-23) untuk harian. Nama kolom lama dipertahankan
+   * supaya data lama tetap terbaca.
+   */
   lastDigestWeek: string | null;
   keywords: string | null;
   pendingKeywords: string | null;
+  frequency: DigestFrequency;
+  pendingFrequency: DigestFrequency | null;
+  /** Kota alert, huruf kecil. Null berarti semua kota. */
+  city: string | null;
+  pendingCity: string | null;
   lastConfirmSentAt: Date | null;
   createdAt: Date;
   confirmedAt: Date | null;
@@ -53,19 +66,24 @@ export interface SubscriberStore {
   findByUnsubscribeTokenHash(hash: string): Promise<Subscriber | null>;
   insert(subscriber: Subscriber): Promise<void>;
   update(id: string, patch: Partial<Subscriber>): Promise<void>;
-  /** Confirmed rows not yet sent `week`, oldest first, capped at `limit`. */
-  listConfirmed(limit: number, week: string): Promise<Subscriber[]>;
-  /** Confirmed rows already sent `week`, for the skipped count. */
-  countDigestSent(week: string): Promise<number>;
+  /** Confirmed rows of `frequency` not yet sent `period`, oldest first, capped. */
+  listConfirmed(
+    limit: number,
+    period: string,
+    frequency: DigestFrequency,
+  ): Promise<Subscriber[]>;
+  /** Confirmed rows of `frequency` already sent `period`, for the skipped count. */
+  countDigestSent(period: string, frequency: DigestFrequency): Promise<number>;
   /**
-   * Atomically claims one row for `week`: sets the unsubscribe token hash and week
-   * marker only when the row is confirmed and not yet sent `week`. False when a
-   * concurrent run claimed it first.
+   * Atomically claims one row for `period`: sets the unsubscribe token hash and
+   * period marker only when the row is confirmed, has `frequency`, and was not
+   * yet sent `period`. False when a concurrent run claimed it first.
    */
   claimDigest(
     id: string,
-    week: string,
+    period: string,
     unsubscribeTokenHash: string,
+    frequency: DigestFrequency,
   ): Promise<boolean>;
 }
 
@@ -82,6 +100,7 @@ export interface DigestJob {
   title: string;
   company: string;
   description: string;
+  location?: string;
   /** Tautan detail di situs ini, atau tautan sumber bila slug tidak ada. */
   url: string;
 }
@@ -90,12 +109,14 @@ export interface DigestJob {
 export function digestBodyText(
   jobs: DigestJob[],
   keywords: string | null,
+  city: string | null = null,
 ): string {
   const matched = jobs
     .filter((job) => jobMatchesKeywords(job, keywords))
+    .filter((job) => jobMatchesCity(job.location ?? '', city))
     .slice(0, 10);
   if (matched.length === 0) {
-    return 'Belum ada lowongan baru yang cocok minggu ini. Daftar lengkap tetap bisa dibuka dari tautan di bawah.';
+    return 'Belum ada lowongan baru yang cocok kali ini. Daftar lengkap tetap bisa dibuka dari tautan di bawah.';
   }
   const lines: string[] = [];
   let length = 0;
@@ -150,6 +171,28 @@ export function jobMatchesKeywords(
   return keywords.split(',').some((word) => haystack.includes(word));
 }
 
+/** Frekuensi dari form atau endpoint. Nilai lain berarti tidak disebutkan. */
+export function normalizeFrequency(raw: unknown): DigestFrequency | null {
+  if (raw === 'daily' || raw === 'harian') return 'daily';
+  if (raw === 'weekly' || raw === 'mingguan') return 'weekly';
+  return null;
+}
+
+/** Kota alert: satu nama kota, huruf kecil. Kosong berarti semua kota. */
+export function normalizeCity(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const city = raw.trim().toLowerCase().replace(/\s+/g, ' ');
+  if (city.length < 2 || city.length > 60) return null;
+  if (!/^[a-zà-ÿ .'-]+$/.test(city)) return null;
+  return city;
+}
+
+/** Lowongan cocok kota bila lokasinya menyebut kota itu. Tanpa kota, semua cocok. */
+export function jobMatchesCity(location: string, city: string | null): boolean {
+  if (!city) return true;
+  return location.toLowerCase().includes(city);
+}
+
 export function newToken(): string {
   return randomBytes(32).toString('base64url');
 }
@@ -179,7 +222,17 @@ function tokenMatches(token: string, hash: string | null): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-/** ISO week key in Asia/Jakarta, e.g. 2026-W51. Digest idempotency is per week. */
+/** Tanggal Asia/Jakarta, e.g. 2026-12-23. Kunci idempotensi digest harian. */
+export function jakartaDate(now: Date): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
+/** ISO week key in Asia/Jakarta, e.g. 2026-W51. Kunci idempotensi digest mingguan. */
 export function jakartaIsoWeek(now: Date): string {
   const day = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Jakarta',
@@ -214,6 +267,13 @@ export interface SubscribeDeps {
   origin: string;
   send?: SendTemplate;
   now?: Date;
+  /** Frekuensi digest yang dikirim sendDigest. Default mingguan. */
+  frequency?: DigestFrequency;
+}
+
+export interface SubscribeOptions {
+  frequency?: unknown;
+  city?: unknown;
 }
 
 /**
@@ -225,6 +285,7 @@ export async function requestSubscribe(
   rawEmail: unknown,
   deps: SubscribeDeps,
   rawKeywords?: unknown,
+  options: SubscribeOptions = {},
 ): Promise<void> {
   const email = normalizeEmail(rawEmail);
   if (!email) return;
@@ -232,16 +293,28 @@ export async function requestSubscribe(
   const send = deps.send ?? defaultSend;
 
   const keywords = normalizeKeywords(rawKeywords);
+  const frequency = normalizeFrequency(options.frequency);
+  const city = normalizeCity(options.city);
   const existing = await deps.store.findByEmail(email);
   if (existing?.status === 'confirmed') {
-    // Kata kunci baru butuh bukti kepemilikan: simpan sebagai pending dan
-    // kirim email konfirmasi. Kata kunci lama tetap berlaku sampai klik.
-    const clearing =
+    // Preferensi baru butuh bukti kepemilikan: simpan sebagai pending dan
+    // kirim email konfirmasi. Preferensi lama tetap berlaku sampai klik.
+    // Field yang tidak disebutkan tidak berubah, supaya pemanggil lama
+    // yang hanya mengirim email tidak menghapus pilihan pengguna.
+    const desiredKeywords =
       typeof rawKeywords === 'string' &&
-      rawKeywords.trim() === '' &&
-      existing.keywords !== null;
-    if (!clearing && (keywords === null || keywords === existing.keywords))
+      (rawKeywords.trim() === '' || keywords !== null)
+        ? keywords
+        : existing.keywords;
+    const desiredFrequency = frequency ?? existing.frequency ?? 'weekly';
+    const desiredCity = typeof options.city === 'string' ? city : existing.city;
+    if (
+      desiredKeywords === existing.keywords &&
+      desiredFrequency === (existing.frequency ?? 'weekly') &&
+      desiredCity === existing.city
+    ) {
       return;
+    }
     if (
       existing.lastConfirmSentAt &&
       now.getTime() - existing.lastConfirmSentAt.getTime() < CONFIRM_COOLDOWN_MS
@@ -250,7 +323,9 @@ export async function requestSubscribe(
     }
     const token = newToken();
     await deps.store.update(existing.id, {
-      pendingKeywords: clearing ? '' : keywords,
+      pendingKeywords: desiredKeywords ?? '',
+      pendingFrequency: desiredFrequency,
+      pendingCity: desiredCity ?? '',
       confirmTokenHash: hashToken(token),
       confirmTokenExpiresAt: new Date(now.getTime() + CONFIRM_TOKEN_TTL_MS),
       lastConfirmSentAt: now,
@@ -259,10 +334,12 @@ export async function requestSubscribe(
       templateId: SUBSCRIBE_CONFIRM_TEMPLATE_ID,
       email,
       url: `${deps.origin}/api/subscribe/confirm?token=${token}`,
-      label: 'konfirmasi kata kunci',
+      label: 'konfirmasi preferensi kabar',
     });
     if (!sent) {
-      console.error('Email konfirmasi kata kunci gagal dikirim lewat IRIS.');
+      console.error(
+        'Email konfirmasi preferensi kabar gagal dikirim lewat IRIS.',
+      );
     }
     return;
   }
@@ -276,6 +353,14 @@ export async function requestSubscribe(
   }
 
   const token = newToken();
+  const prefs = {
+    keywords,
+    pendingKeywords: null,
+    frequency: frequency ?? ('weekly' as DigestFrequency),
+    pendingFrequency: null,
+    city,
+    pendingCity: null,
+  };
   if (existing) {
     await deps.store.update(existing.id, {
       status: 'pending',
@@ -283,8 +368,7 @@ export async function requestSubscribe(
       confirmTokenExpiresAt: new Date(now.getTime() + CONFIRM_TOKEN_TTL_MS),
       // Resubscribe revokes the old unsubscribe link.
       unsubscribeTokenHash: null,
-      keywords,
-      pendingKeywords: null,
+      ...prefs,
       lastConfirmSentAt: now,
       confirmedAt: null,
     });
@@ -297,8 +381,7 @@ export async function requestSubscribe(
       confirmTokenExpiresAt: new Date(now.getTime() + CONFIRM_TOKEN_TTL_MS),
       unsubscribeTokenHash: null,
       lastDigestWeek: null,
-      keywords,
-      pendingKeywords: null,
+      ...prefs,
       lastConfirmSentAt: now,
       createdAt: now,
       confirmedAt: null,
@@ -344,6 +427,15 @@ export async function confirmSubscribe(
           pendingKeywords: null,
         }
       : {}),
+    ...(row.pendingFrequency !== null
+      ? { frequency: row.pendingFrequency, pendingFrequency: null }
+      : {}),
+    ...(row.pendingCity !== null
+      ? {
+          city: row.pendingCity === '' ? null : row.pendingCity,
+          pendingCity: null,
+        }
+      : {}),
   });
   return true;
 }
@@ -364,6 +456,10 @@ export async function unsubscribe(
 }
 
 export interface DigestResult {
+  frequency: DigestFrequency;
+  /** Periode terkirim: tanggal Jakarta untuk harian, minggu ISO untuk mingguan. */
+  period: string;
+  /** Alias lama dari period, untuk pemanggil cron yang sudah ada. */
   week: string;
   sent: number;
   skipped: number;
@@ -374,13 +470,17 @@ export interface DigestResult {
 export const DIGEST_CAP = 500;
 
 /**
- * Sends this week's digest to confirmed subscribers who have not had it yet, oldest
- * first, at most DIGEST_CAP per run. The store filters out this week's rows before
- * the cap, so a rerun continues with the next batch instead of starving everyone
- * past the cap. The unsubscribe token hash and week marker are persisted before
- * sending: a crash mid-send can lose one digest, never leave an emailed token that
- * the database does not know. An explicit IRIS refusal rolls the marker back for
- * retry. The IRIS idempotency key is deterministic per subscriber per week.
+ * Sends one frequency's digest to confirmed subscribers of that frequency who
+ * have not had this period yet, oldest first, at most DIGEST_CAP per run.
+ * Daily period is the Jakarta date, weekly period is the ISO week, so a rerun
+ * in the same period never double-sends and a daily run never touches weekly
+ * subscribers. The store filters out this period's rows before the cap, so a
+ * rerun continues with the next batch instead of starving everyone past the
+ * cap. The unsubscribe token hash and period marker are persisted before
+ * sending: a crash mid-send can lose one digest, never leave an emailed token
+ * that the database does not know. An explicit IRIS refusal rolls the marker
+ * back for retry. The IRIS idempotency key is deterministic per subscriber
+ * per period.
  */
 let digestChain: Promise<unknown> = Promise.resolve();
 
@@ -393,44 +493,48 @@ export function sendDigest(deps: SubscribeDeps): Promise<DigestResult> {
 
 async function sendDigestInner(deps: SubscribeDeps): Promise<DigestResult> {
   const now = deps.now ?? new Date();
-  const week = jakartaIsoWeek(now);
+  const frequency = deps.frequency ?? 'weekly';
+  const period = frequency === 'daily' ? jakartaDate(now) : jakartaIsoWeek(now);
+  const base = { frequency, period, week: period };
   const send = deps.send ?? defaultSend;
-  const rows = await deps.store.listConfirmed(DIGEST_CAP, week);
-  const skipped = await deps.store.countDigestSent(week);
+  const rows = await deps.store.listConfirmed(DIGEST_CAP, period, frequency);
+  const skipped = await deps.store.countDigestSent(period, frequency);
   if (deps.digestJobs === undefined) {
-    // Feed mati: gagal jujur, minggu tidak ditandai terkirim.
-    return { week, sent: 0, skipped, failed: rows.length };
+    // Feed mati: gagal jujur, periode tidak ditandai terkirim.
+    return { ...base, sent: 0, skipped, failed: rows.length };
   }
 
   let sent = 0;
   let failed = 0;
   for (const row of rows) {
     const token = newToken();
-    const previousWeek = row.lastDigestWeek;
+    const previousPeriod = row.lastDigestWeek;
     const claimed = await deps.store.claimDigest(
       row.id,
-      week,
+      period,
       hashToken(token),
+      frequency,
     );
     if (!claimed) continue;
+    const params = new URLSearchParams({ token });
+    if (row.keywords) params.set('kata', row.keywords);
+    if (row.city) params.set('kota', row.city);
     const ok = await send({
       templateId: JOBS_DIGEST_TEMPLATE_ID,
       email: row.email,
-      url: `${deps.origin}/kabar?token=${token}${
-        row.keywords ? `&kata=${encodeURIComponent(row.keywords)}` : ''
-      }`,
-      idempotencyKey: `digest-${week}-${row.id}`,
+      url: `${deps.origin}/kabar?${params.toString()}`,
+      idempotencyKey: `digest-${period}-${row.id}`,
       label: 'digest lowongan',
-      bodyText: digestBodyText(deps.digestJobs, row.keywords),
+      bodyText: digestBodyText(deps.digestJobs, row.keywords, row.city),
     });
     if (!ok) {
-      await deps.store.update(row.id, { lastDigestWeek: previousWeek });
+      await deps.store.update(row.id, { lastDigestWeek: previousPeriod });
       failed += 1;
       continue;
     }
     sent += 1;
   }
-  return { week, sent, skipped, failed };
+  return { ...base, sent, skipped, failed };
 }
 
 export const DIGEST_TOKEN_ENV = 'DIGEST_TOKEN';
@@ -464,6 +568,14 @@ const CREATE_TABLE = sql`
     confirm_token_expires_at timestamptz,
     unsubscribe_token_hash text,
     last_digest_week text,
+    keywords text,
+    pending_keywords text,
+    frequency text NOT NULL DEFAULT 'weekly'
+      CHECK (frequency in ('weekly', 'daily')),
+    pending_frequency text
+      CHECK (pending_frequency is null or pending_frequency in ('weekly', 'daily')),
+    city text,
+    pending_city text,
     last_confirm_sent_at timestamptz,
     created_at timestamptz NOT NULL,
     confirmed_at timestamptz
@@ -474,39 +586,45 @@ const globalForSubscribers = globalThis as unknown as {
   gencvSubscribersTable?: Promise<void>;
 };
 
-/** Creates the subscribers table once per process. Migration 0004 does the same by hand. */
+/**
+ * Creates the subscribers table once per process and adds columns that
+ * arrived later. Every statement is IF NOT EXISTS with a safe default, so
+ * old rows keep working: frequency defaults to weekly. Migration 0008 does
+ * the same by hand.
+ */
+const SUBSCRIBER_ALTERS = [
+  sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS last_confirm_sent_at timestamptz`,
+  sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS confirm_token_expires_at timestamptz`,
+  sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS keywords text`,
+  sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS pending_keywords text`,
+  sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS frequency text NOT NULL DEFAULT 'weekly'`,
+  sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS pending_frequency text`,
+  sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS city text`,
+  sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS pending_city text`,
+  sql`DO $$ BEGIN
+    ALTER TABLE subscribers ADD CONSTRAINT subscribers_frequency
+      CHECK (frequency in ('weekly', 'daily'));
+  EXCEPTION WHEN duplicate_object THEN NULL;
+  END $$`,
+  sql`DO $$ BEGIN
+    ALTER TABLE subscribers ADD CONSTRAINT subscribers_pending_frequency
+      CHECK (pending_frequency is null or pending_frequency in ('weekly', 'daily'));
+  EXCEPTION WHEN duplicate_object THEN NULL;
+  END $$`,
+];
+
 export function ensureSubscribersTable(db: Database): Promise<void> {
   if (!globalForSubscribers.gencvSubscribersTable) {
-    globalForSubscribers.gencvSubscribersTable = db
-      .execute(CREATE_TABLE)
-      .then(() =>
-        db
-          .execute(
-            sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS last_confirm_sent_at timestamptz`,
-          )
-          .then(() =>
-            db.execute(
-              sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS confirm_token_expires_at timestamptz`,
-            ),
-          )
-          .then(() =>
-            db.execute(
-              sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS keywords text`,
-            ),
-          )
-          .then(() =>
-            db.execute(
-              sql`ALTER TABLE subscribers ADD COLUMN IF NOT EXISTS pending_keywords text`,
-            ),
-          ),
-      )
-      .then(
-        () => undefined,
-        (error) => {
-          globalForSubscribers.gencvSubscribersTable = undefined;
-          throw error;
-        },
-      );
+    globalForSubscribers.gencvSubscribersTable = (async () => {
+      await db.execute(CREATE_TABLE);
+      for (const alter of SUBSCRIBER_ALTERS) await db.execute(alter);
+    })().then(
+      () => undefined,
+      (error) => {
+        globalForSubscribers.gencvSubscribersTable = undefined;
+        throw error;
+      },
+    );
   }
   return globalForSubscribers.gencvSubscribersTable;
 }
@@ -515,6 +633,12 @@ function toSubscriber(row: typeof subscribers.$inferSelect): Subscriber {
   return {
     ...row,
     status: row.status as SubscriberStatus,
+    // Baris lama sebelum kolom frekuensi ada terbaca mingguan.
+    frequency: row.frequency === 'daily' ? 'daily' : 'weekly',
+    pendingFrequency:
+      row.pendingFrequency === 'daily' || row.pendingFrequency === 'weekly'
+        ? row.pendingFrequency
+        : null,
   };
 }
 
@@ -557,7 +681,7 @@ export function drizzleSubscriberStore(db: Database): SubscriberStore {
       await ready();
       await db.update(subscribers).set(patch).where(eq(subscribers.id, id));
     },
-    async listConfirmed(limit, week) {
+    async listConfirmed(limit, period, frequency) {
       await ready();
       const rows = await db
         .select()
@@ -565,9 +689,10 @@ export function drizzleSubscriberStore(db: Database): SubscriberStore {
         .where(
           and(
             eq(subscribers.status, 'confirmed'),
+            eq(subscribers.frequency, frequency),
             or(
               isNull(subscribers.lastDigestWeek),
-              ne(subscribers.lastDigestWeek, week),
+              ne(subscribers.lastDigestWeek, period),
             ),
           ),
         )
@@ -575,25 +700,26 @@ export function drizzleSubscriberStore(db: Database): SubscriberStore {
         .limit(limit);
       return rows.map(toSubscriber);
     },
-    async claimDigest(id, week, unsubscribeTokenHash) {
+    async claimDigest(id, period, unsubscribeTokenHash, frequency) {
       await ready();
       const rows = await db
         .update(subscribers)
-        .set({ unsubscribeTokenHash, lastDigestWeek: week })
+        .set({ unsubscribeTokenHash, lastDigestWeek: period })
         .where(
           and(
             eq(subscribers.id, id),
             eq(subscribers.status, 'confirmed'),
+            eq(subscribers.frequency, frequency),
             or(
               isNull(subscribers.lastDigestWeek),
-              ne(subscribers.lastDigestWeek, week),
+              ne(subscribers.lastDigestWeek, period),
             ),
           ),
         )
         .returning({ id: subscribers.id });
       return rows.length === 1;
     },
-    async countDigestSent(week) {
+    async countDigestSent(period, frequency) {
       await ready();
       const [row] = await db
         .select({ count: sql<number>`count(*)::int` })
@@ -601,7 +727,8 @@ export function drizzleSubscriberStore(db: Database): SubscriberStore {
         .where(
           and(
             eq(subscribers.status, 'confirmed'),
-            eq(subscribers.lastDigestWeek, week),
+            eq(subscribers.frequency, frequency),
+            eq(subscribers.lastDigestWeek, period),
           ),
         );
       return row?.count ?? 0;

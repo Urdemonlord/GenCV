@@ -8,6 +8,7 @@ import {
   Bookmark,
   Briefcase,
   MapPin,
+  Wallet,
 } from 'lucide-react';
 import { buttonVariants } from '@/components/ds';
 import { jobSlug, salaryLabel, type HunterJob } from '@/lib/cv/hunter';
@@ -242,7 +243,15 @@ export function JobCard({
           className="mt-1.5 text-[10px] text-muted-foreground"
           suppressHydrationWarning
         >
-          Sumber: {siteName(job.site)}
+          Sumber:{' '}
+          <a
+            href={job.jobUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="font-bold text-primary underline-offset-2 hover:underline"
+          >
+            {siteName(job.site)} ↗
+          </a>
           {posted ? ` · ${posted}` : ''}
         </p>
         {checked && (
@@ -251,8 +260,15 @@ export function JobCard({
             Dicek masih buka · {checked}
           </p>
         )}
-        {salary && (
-          <p className="mt-1 text-xs font-black text-primary">{salary}</p>
+        {salary ? (
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-brand-accent px-3 py-1.5 text-sm font-black text-primary">
+            <Wallet className="size-4 shrink-0" aria-hidden="true" />
+            Gaji: {salary}
+          </p>
+        ) : (
+          <p className="mt-1.5 text-xs font-semibold text-muted-foreground">
+            Gaji tidak dicantumkan perusahaan.
+          </p>
         )}
         {notes.length > 0 && (
           <p className="mt-1 text-xs text-muted-foreground/80">

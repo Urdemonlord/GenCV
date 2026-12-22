@@ -88,6 +88,89 @@ export function countTabs(
   return counts;
 }
 
+/** Angka feed untuk seksi kepercayaan, dihitung dari lowongan yang benar-benar dimuat. */
+export interface FeedStats {
+  total: number;
+  onsite: number;
+  remote: number;
+  withSalary: number;
+  sources: number;
+  checked: number;
+}
+
+export function countFeedStats(
+  jobs: HunterJob[],
+  variant: JobListVariant = 'all',
+): FeedStats {
+  const pool = variant === 'remote' ? jobs.filter(isRemoteJob) : jobs;
+  return {
+    total: pool.length,
+    onsite: pool.filter((job) => !isRemoteJob(job)).length,
+    remote: pool.filter(isRemoteJob).length,
+    withSalary: pool.filter((job) => job.salary !== null).length,
+    sources: new Set(pool.map((job) => siteName(job.site))).size,
+    checked: pool.filter((job) => job.lastChecked !== '').length,
+  };
+}
+
+/**
+ * Filter syarat dari teks deskripsi saja, bukan judul. Hanya frasa jelas
+ * yang lolos. Teks yang juga mensyaratkan pengalaman atau pendidikan
+ * tidak lolos, karena keterangannya bertentangan atau tidak jelas.
+ */
+const EXPERIENCE_REQUIRED =
+  /\b(minimal|minimum|at least|pengalaman( kerja)?|experience( of)?|berpengalaman)\b[^.\n]{0,24}\b[1-9]\d*\s*(tahun|years?)\b|\b[1-9]\d*\s*(\+|[-–]\s*\d+)\s*(tahun|years?)\b[^.\n]{0,24}\b(pengalaman|experience)\b|(?<!no )(?<!not )(?<!tanpa )\b(pengalaman|experience)( kerja)? (wajib|diperlukan|dibutuhkan|required)\b|\bsenior\b|\bfresh graduates?\b[^.\n]{0,24}\b(tidak|bukan|no|not)\b/i;
+
+export function noExperienceText(job: HunterJob): boolean {
+  const text = job.description ?? '';
+  if (!text.trim() || EXPERIENCE_REQUIRED.test(text)) return false;
+  return (
+    /\btanpa pengalaman\b/i.test(text) ||
+    /\btidak (membutuhkan|memerlukan|perlu|mensyaratkan|diperlukan|dibutuhkan) pengalaman\b/i.test(
+      text,
+    ) ||
+    /\bpengalaman (kerja )?(tidak|bukan) (diperlukan|dibutuhkan|wajib|syarat)\b/i.test(
+      text,
+    ) ||
+    /\bno (prior )?experience (is )?(required|needed|necessary)\b/i.test(
+      text,
+    ) ||
+    /\bexperience (is )?not required\b/i.test(text) ||
+    /\bwithout (prior )?experience\b/i.test(text) ||
+    /\b(fresh graduates?|lulusan baru)\b[^.\n]{0,32}\b(dipersilakan|diterima|welcome|boleh melamar|bisa melamar)\b/i.test(
+      text,
+    ) ||
+    /\b(terbuka|open) (untuk|for) (fresh graduates?|lulusan baru)\b/i.test(
+      text,
+    ) ||
+    /\b(pengalaman|experience)\s*0\s*(tahun|years?)\b/i.test(text) ||
+    /\b0\s*(tahun|years?) (pengalaman|experience)\b/i.test(text)
+  );
+}
+
+const EDUCATION_REQUIRED =
+  /\b(minimal|minimum|lulusan|pendidikan( terakhir)?|education)\b[^.\n]{0,20}\b(sma|smk|s1|s2|s3|d1|d2|d3|d4|sarjana|bachelor|diploma|ijazah)\b|\bijazah\s+(sma|smk|s1|s2|d3|d4)\b|\b(memiliki|punya|with) gelar sarjana\b|\bbachelor'?s degree (is )?(required|must)\b|\b(ijazah|gelar|pendidikan) (wajib|diperlukan|dibutuhkan|required)\b/i;
+
+export function noDegreeText(job: HunterJob): boolean {
+  const text = job.description ?? '';
+  if (!text.trim() || EDUCATION_REQUIRED.test(text)) return false;
+  return (
+    /\btanpa (ijazah|gelar|syarat pendidikan)\b/i.test(text) ||
+    /\btidak (membutuhkan|memerlukan|perlu|mensyaratkan|diperlukan|dibutuhkan) (ijazah|gelar|pendidikan)\b/i.test(
+      text,
+    ) ||
+    /\b(ijazah|gelar) (tidak|bukan) (diperlukan|dibutuhkan|wajib|syarat)\b/i.test(
+      text,
+    ) ||
+    /\bno (degree|diploma) (is )?(required|needed|necessary)\b/i.test(text) ||
+    /\b(degree|diploma) (is )?not required\b/i.test(text) ||
+    /\bno education(al)? requirement\b/i.test(text) ||
+    /\b(tanpa pendidikan formal|no formal education( is)?( required)?)\b/i.test(
+      text,
+    )
+  );
+}
+
 /** Jumlah per sumber, terbanyak dulu. Halaman remote hanya menghitung yang remote. */
 export function countSources(
   jobs: HunterJob[],
@@ -123,6 +206,8 @@ export interface JobFilterInput {
   experienceFilter: string;
   sourceFilter: string;
   salaryFilter?: string;
+  /** 'tanpa-pengalaman' atau 'tanpa-ijazah', dari teks deskripsi saja. */
+  requirementFilter?: string;
   /** URL lowongan yang dilacak statusnya, untuk view Lamaran Saya. */
   tracked?: Set<string>;
   tab: Tab;
@@ -180,6 +265,13 @@ export function filterAndSortJobs(
     if (input.salaryFilter === 'idr5' && !salaryAtLeastIdr(job, 5_000_000))
       return false;
     if (input.salaryFilter === 'idr10' && !salaryAtLeastIdr(job, 10_000_000))
+      return false;
+    if (
+      input.requirementFilter === 'tanpa-pengalaman' &&
+      !noExperienceText(job)
+    )
+      return false;
+    if (input.requirementFilter === 'tanpa-ijazah' && !noDegreeText(job))
       return false;
     if (!tabMatches(job, input.tab)) return false;
     return true;

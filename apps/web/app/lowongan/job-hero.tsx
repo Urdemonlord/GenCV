@@ -6,6 +6,7 @@ import {
   Briefcase,
   ChevronDown,
   Layers,
+  ListChecks,
   MapPin,
   Search,
   Wallet,
@@ -180,11 +181,35 @@ export function JobHero({
             </select>
             <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
           </label>
+          <label className="flex min-h-[46px] items-center gap-1.5 rounded-[13px] border-[1.5px] border-primary px-2.5 text-xs font-extrabold text-primary sm:min-h-[54px] sm:gap-2 sm:px-3 sm:text-[13px]">
+            <ListChecks className="size-4 shrink-0" aria-hidden="true" />
+            <span className="sr-only">Filter syarat</span>
+            <select
+              value={filters.requirementFilter}
+              onChange={(e) => filters.setRequirementFilter(e.target.value)}
+              className={filterSelectClass}
+            >
+              <option value="">Syarat: Semua</option>
+              <option value="tanpa-pengalaman">Tanpa pengalaman</option>
+              <option value="tanpa-ijazah">Tanpa ijazah</option>
+            </select>
+            <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+          </label>
         </form>
         {filters.experienceFilter && (
           <p className="mt-3 text-xs font-semibold text-primary/80">
             Filter pengalaman dicocokkan dari teks lowongan (perkiraan, bukan
             data resmi sumber).
+          </p>
+        )}
+        {filters.requirementFilter && (
+          <p className="mt-3 text-xs font-semibold text-primary/80">
+            Filter{' '}
+            {filters.requirementFilter === 'tanpa-ijazah'
+              ? 'Tanpa ijazah'
+              : 'Tanpa pengalaman'}{' '}
+            berdasarkan teks deskripsi lowongan saja. Lowongan tanpa keterangan
+            jelas di deskripsinya tidak ditampilkan.
           </p>
         )}
       </div>

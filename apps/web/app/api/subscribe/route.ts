@@ -8,7 +8,8 @@ import {
 } from '@/lib/subscribe';
 
 /**
- * Subscribe to the weekly new-jobs digest. `POST { email }`.
+ * Subscribe to the new-jobs digest. `POST { email, keywords?, frequency?, city? }`.
+ * Frequency is 'weekly' (default) or 'daily'.
  *
  * The response is identical for a new address, a pending one, a confirmed one, and a
  * malformed one, so the endpoint cannot be used to probe who is subscribed. A confirm
@@ -25,13 +26,19 @@ const GENERIC = {
 export async function POST(request: Request) {
   let email: unknown;
   let keywords: unknown;
+  let frequency: unknown;
+  let city: unknown;
   try {
     const body = (await request.json()) as {
       email?: unknown;
       keywords?: unknown;
+      frequency?: unknown;
+      city?: unknown;
     };
     email = body?.email;
     keywords = body?.keywords;
+    frequency = body?.frequency;
+    city = body?.city;
   } catch {
     return Response.json(GENERIC);
   }
@@ -47,6 +54,7 @@ export async function POST(request: Request) {
     email,
     { store: drizzleSubscriberStore(db), origin: SITE_URL },
     keywords,
+    { frequency, city },
   ).catch((error) => {
     console.error('Subscribe gagal diproses', {
       message: error instanceof Error ? error.message : 'unknown',

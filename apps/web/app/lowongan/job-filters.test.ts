@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { KeywordMatch } from '@/lib/cv/analysis/keywords';
 import type { HunterJob } from '@/lib/cv/hunter';
 import {
+  countFeedStats,
   countSources,
   countTabs,
   experienceBand,
   filterAndSortJobs,
+  noDegreeText,
+  noExperienceText,
   postedTime,
   tabMatches,
   type JobFilterInput,
@@ -387,5 +390,128 @@ describe('filter gaji dan lamaran', () => {
       new Map(),
     );
     expect(hasil).toHaveLength(2);
+  });
+});
+
+describe('filter syarat dari teks deskripsi', () => {
+  it('tanpa pengalaman: frasa jelas lolos', () => {
+    for (const description of [
+      'Tanpa pengalaman, pelatihan disediakan.',
+      'Tidak membutuhkan pengalaman kerja.',
+      'Pengalaman tidak diperlukan untuk posisi ini.',
+      'No experience required. Training provided.',
+      'Experience not required.',
+      'Fresh graduate dipersilakan melamar.',
+      'Fresh graduates welcome to apply.',
+      'Terbuka untuk fresh graduate.',
+      'Pengalaman 0 tahun boleh melamar.',
+    ]) {
+      expect(noExperienceText(job({ description })), description).toBe(true);
+    }
+  });
+  it('tanpa pengalaman: judul saja atau teks tidak jelas tidak lolos', () => {
+    expect(
+      noExperienceText(job({ title: 'Tanpa Pengalaman', description: '' })),
+    ).toBe(false);
+    expect(
+      noExperienceText(
+        job({ title: 'Fresh Graduate Staff', description: 'Kerja tim.' }),
+      ),
+    ).toBe(false);
+    expect(noExperienceText(job({ description: 'Entry level.' }))).toBe(false);
+  });
+  it('tanpa pengalaman: syarat pengalaman lain menggugurkan', () => {
+    for (const description of [
+      'Tanpa pengalaman, tetapi minimal 2 tahun pengalaman sales.',
+      'Fresh graduate dipersilakan, pengalaman magang 1 tahun wajib.',
+      'No experience required for senior engineer.',
+      'Fresh graduate tidak diterima.',
+      'Pengalaman wajib untuk posisi ini.',
+    ]) {
+      expect(noExperienceText(job({ description })), description).toBe(false);
+    }
+  });
+  it('tanpa ijazah: frasa jelas lolos', () => {
+    for (const description of [
+      'Tanpa ijazah, yang penting bisa kerja.',
+      'Tidak mensyaratkan ijazah.',
+      'Ijazah tidak diperlukan.',
+      'Tanpa gelar, semua latar belakang boleh melamar.',
+      'No degree required.',
+      'Degree not required for this role.',
+      'Tanpa pendidikan formal, pelatihan di tempat.',
+    ]) {
+      expect(noDegreeText(job({ description })), description).toBe(true);
+    }
+  });
+  it('tanpa ijazah: pendidikan minimal dan judul saja tidak lolos', () => {
+    for (const description of [
+      'Pendidikan minimal SMA/SMK sederajat.',
+      'Minimal lulusan S1 semua jurusan.',
+      'Tanpa ijazah S1, pendidikan minimal SMA.',
+      "Bachelor's degree required.",
+      'Melampirkan ijazah terakhir.',
+    ]) {
+      expect(noDegreeText(job({ description })), description).toBe(false);
+    }
+    expect(noDegreeText(job({ title: 'Tanpa Ijazah', description: '' }))).toBe(
+      false,
+    );
+  });
+  it('filterAndSortJobs menerapkan filter syarat', () => {
+    const jobs = [
+      job({
+        jobUrl: 'https://example.com/a',
+        description: 'Tanpa pengalaman. Tanpa ijazah.',
+      }),
+      job({
+        jobUrl: 'https://example.com/b',
+        description: 'Minimal 3 tahun pengalaman, lulusan S1.',
+      }),
+      job({ jobUrl: 'https://example.com/c', description: '' }),
+    ];
+    expect(
+      filterAndSortJobs(
+        jobs,
+        { ...BASE_INPUT, requirementFilter: 'tanpa-pengalaman' },
+        new Map(),
+      ).map((j) => j.jobUrl),
+    ).toEqual(['https://example.com/a']);
+    expect(
+      filterAndSortJobs(
+        jobs,
+        { ...BASE_INPUT, requirementFilter: 'tanpa-ijazah' },
+        new Map(),
+      ).map((j) => j.jobUrl),
+    ).toEqual(['https://example.com/a']);
+  });
+});
+
+describe('countFeedStats', () => {
+  it('menghitung angka dari feed yang dimuat', () => {
+    const jobs = [
+      job({
+        jobUrl: 'https://example.com/1',
+        isRemote: false,
+        lastChecked: '2026-12-23',
+        salary: {
+          currency: 'IDR',
+          interval: 'month',
+          minAmount: 5_000_000,
+          maxAmount: null,
+        },
+      }),
+      job({ jobUrl: 'https://example.com/2', isRemote: true, site: 'glints' }),
+      job({ jobUrl: 'https://example.com/3', isRemote: false }),
+    ];
+    expect(countFeedStats(jobs)).toEqual({
+      total: 3,
+      onsite: 2,
+      remote: 1,
+      withSalary: 1,
+      sources: 2,
+      checked: 1,
+    });
+    expect(countFeedStats(jobs, 'remote').total).toBe(1);
   });
 });
