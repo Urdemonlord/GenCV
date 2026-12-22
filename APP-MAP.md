@@ -1,6 +1,6 @@
 # APP-MAP: Ayo Kerja
 
-Diperbarui: 21 Desember 2026, sinkron lamaran dan alert kata kunci.
+Diperbarui: 23 Desember 2026, filter cara kerja Semua, Remote, Onsite di /lowongan.
 Tujuan: agent langsung membuka file pemilik layar, tanpa menebak dari nama folder.
 Aturan: agent yang mengubah, menambah, atau menghapus layar UI wajib memperbarui peta ini pada commit yang sama, supaya peta tidak basi.
 
