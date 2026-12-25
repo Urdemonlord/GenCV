@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { normalizeCV } from '@/lib/cv/normalize';
 import type { Database } from './db';
 import { hashText, winsOver, type SyncRecord } from './merge';
@@ -23,6 +23,15 @@ import { documents } from './schema';
 
 /** Live documents one account may hold. A person has a handful of CVs; 100 is far past use. */
 export const MAX_DOCUMENTS_PER_USER = 100;
+
+/**
+ * Quota verdict for one batch. An account already over the cap (legacy data)
+ * may still send a batch that does not grow its live count, so updates and
+ * deletes of its own documents are never locked out.
+ */
+export function quotaExceeded(currentLive: number, projectedLive: number): boolean {
+  return projectedLive > MAX_DOCUMENTS_PER_USER && projectedLive > currentLive;
+}
 
 export class DocumentQuotaError extends Error {
   constructor() {
@@ -114,9 +123,9 @@ function canonicalize(upsert: Upsert): Upsert {
 /**
  * Applies the client's writes, each accepted only if it wins the total order.
  *
- * Each document is handled in its own transaction so the check and the write cannot be
- * separated by a concurrent round, while unrelated documents stay independent — locking the
- * whole user would serialise every write they make.
+ * The batch runs in one transaction under a per-account advisory lock, so the quota
+ * check and the writes cannot be separated by a concurrent round of the same account.
+ * Different accounts never block each other.
  *
  * The insert path is deliberately not a plain insert: `for('update')` locks nothing when the
  * row does not exist yet, so two rounds can both see "absent" and then race to insert the same
@@ -128,20 +137,25 @@ export async function applyUpserts(
   userId: string,
   upserts: Upsert[],
 ): Promise<void> {
-  // Per-account quota, checked before any write: per-request caps alone let
-  // an account grow storage without bound by repeating requests. Projected
-  // live count only; updates and deletes of owned documents always pass.
-  const existing = await listRecords(db, userId);
-  const live = new Set(existing.filter((r) => !r.deleted).map((r) => r.id));
-  for (const upsert of upserts) {
-    if (upsert.deleted) live.delete(upsert.id);
-    else live.add(upsert.id);
-  }
-  if (live.size > MAX_DOCUMENTS_PER_USER) throw new DocumentQuotaError();
+  // One transaction for the whole batch, serialised per account with an
+  // advisory lock. The quota check and the writes must be atomic: checking
+  // the count outside the transaction let parallel rounds of one account
+  // each pass the check and together grow past the cap.
+  await db.transaction(async (tx) => {
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtext('gencv-sync'), hashtext(${userId}))`,
+    );
+    const existing = await listRecords(tx, userId);
+    const live = new Set(existing.filter((r) => !r.deleted).map((r) => r.id));
+    const currentLive = live.size;
+    for (const upsert of upserts) {
+      if (upsert.deleted) live.delete(upsert.id);
+      else live.add(upsert.id);
+    }
+    if (quotaExceeded(currentLive, live.size)) throw new DocumentQuotaError();
 
-  for (const raw of upserts) {
-    const upsert = canonicalize(raw);
-    await db.transaction(async (tx) => {
+    for (const raw of upserts) {
+      const upsert = canonicalize(raw);
       const values = {
         userId,
         id: upsert.id,
@@ -151,17 +165,17 @@ export async function applyUpserts(
         body: upsert.body,
       };
 
-      const existing = await lockOne(tx, userId, upsert.id);
-      if (existing) {
+      const current = await lockOne(tx, userId, upsert.id);
+      if (current) {
         // Same rule the client used, so both sides always reach the same verdict.
-        if (!winsOver(upsert, toRecord(existing))) return;
+        if (!winsOver(upsert, toRecord(current))) continue;
         await tx
           .update(documents)
           .set(values)
           .where(
             and(eq(documents.userId, userId), eq(documents.id, upsert.id)),
           );
-        return;
+        continue;
       }
 
       const inserted = await tx
@@ -169,18 +183,18 @@ export async function applyUpserts(
         .values(values)
         .onConflictDoNothing()
         .returning({ id: documents.id });
-      if (inserted.length > 0) return;
+      if (inserted.length > 0) continue;
 
       // Another round inserted the same document first. Re-read it under a lock and let the
       // ordinary rule decide, rather than overwriting a row we never looked at.
-      const current = await lockOne(tx, userId, upsert.id);
-      if (current && !winsOver(upsert, toRecord(current))) return;
+      const raced = await lockOne(tx, userId, upsert.id);
+      if (raced && !winsOver(upsert, toRecord(raced))) continue;
       await tx
         .update(documents)
         .set(values)
         .where(and(eq(documents.userId, userId), eq(documents.id, upsert.id)));
-    });
-  }
+    }
+  });
 }
 
 /**
