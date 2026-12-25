@@ -29,7 +29,10 @@ export const MAX_DOCUMENTS_PER_USER = 100;
  * may still send a batch that does not grow its live count, so updates and
  * deletes of its own documents are never locked out.
  */
-export function quotaExceeded(currentLive: number, projectedLive: number): boolean {
+export function quotaExceeded(
+  currentLive: number,
+  projectedLive: number,
+): boolean {
   return projectedLive > MAX_DOCUMENTS_PER_USER && projectedLive > currentLive;
 }
 

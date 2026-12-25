@@ -10,7 +10,10 @@ export const MAX_TRACKING_PER_USER = 2000;
  * Quota verdict for one batch. An account already over the cap may still
  * send a batch that does not grow its entry count.
  */
-export function trackingQuotaExceeded(current: number, projected: number): boolean {
+export function trackingQuotaExceeded(
+  current: number,
+  projected: number,
+): boolean {
   return projected > MAX_TRACKING_PER_USER && projected > current;
 }
 
