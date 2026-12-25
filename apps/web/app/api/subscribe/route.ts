@@ -1,6 +1,7 @@
 import { getDb } from '@/lib/sync/db';
 import { rateLimit } from '@/lib/rate-limit';
 import { readJsonCapped } from '@/lib/http-body';
+import { verifyTurnstile } from '@/lib/turnstile';
 import { SITE_URL } from '@/lib/seo';
 import {
   clientIp,
@@ -33,6 +34,12 @@ export async function POST(request: Request) {
   const ip = clientIp(request.headers);
   const limit = await rateLimit(`subscribe:${ip}`, 5, 60_000);
   if (!limit.ok) return Response.json(GENERIC);
+
+  // Captcha before parsing or sending mail. Same generic answer on failure, so the
+  // response still reveals nothing about the address.
+  if (!(await verifyTurnstile(request.headers.get('x-turnstile-token'), ip))) {
+    return Response.json(GENERIC);
+  }
 
   const parsed = await readJsonCapped(request, 4096);
   if (!parsed.ok) return Response.json(GENERIC);

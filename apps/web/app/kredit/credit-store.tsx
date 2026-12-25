@@ -6,6 +6,7 @@ import { Button, Field, Input, Panel, PanelHeader, Skeleton } from '@/components
 import { PageHero } from '../components/landing/page-hero';
 import { authClient } from '@/lib/billing/auth-client';
 import { formatRupiah, type CreditPack } from '@/lib/billing/packs';
+import { getTurnstileToken } from '@/lib/turnstile-client';
 
 interface Payment {
   id: string;
@@ -320,8 +321,22 @@ function AuthForm({ onSignedIn }: { onSignedIn: () => Promise<void> }) {
     const name = String(form.get('name') ?? '').trim() || email.split('@')[0];
     setBusy(true);
     setError('');
+    // Captcha only on sign-up, same as the main auth form. Sign-in stays free of it.
+    let turnstileToken: string | null = null;
+    try {
+      turnstileToken = mode === 'up' ? await getTurnstileToken() : null;
+    } catch {
+      setBusy(false);
+      setError('Verifikasi keamanan gagal. Coba lagi.');
+      return;
+    }
     const { error: authError } =
-      mode === 'in' ? await authClient.signIn.email({ email, password }) : await authClient.signUp.email({ email, password, name });
+      mode === 'in'
+        ? await authClient.signIn.email({ email, password })
+        : await authClient.signUp.email(
+            { email, password, name },
+            turnstileToken ? { headers: { 'x-turnstile-token': turnstileToken } } : undefined,
+          );
     setBusy(false);
     if (authError) {
       setError(mode === 'in' ? 'Email atau kata sandi salah.' : authError.message || 'Gagal membuat akun.');

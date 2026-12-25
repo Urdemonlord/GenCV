@@ -6,6 +6,7 @@ import { Loader2 } from 'lucide-react';
 import { Button, Field, Input } from '@/components/ds';
 import { authClient } from '@/lib/sync/auth-client';
 import { RESET_REQUEST_SENT_MESSAGE } from '@/lib/sync/messages';
+import { getTurnstileToken } from '@/lib/turnstile-client';
 
 /**
  * Minta tautan atur ulang password.
@@ -27,10 +28,16 @@ export function LupaPasswordForm() {
     setBusy(true);
     setError(null);
     try {
-      const result = await authClient.requestPasswordReset({
-        email,
-        redirectTo: '/atur-ulang-password',
-      });
+      const turnstileToken = await getTurnstileToken();
+      const result = await authClient.requestPasswordReset(
+        {
+          email,
+          redirectTo: '/atur-ulang-password',
+        },
+        turnstileToken
+          ? { headers: { 'x-turnstile-token': turnstileToken } }
+          : undefined,
+      );
       if (result.error) {
         // 429 dan 503 boleh disebut apa adanya: keduanya tidak membocorkan status email.
         setError(

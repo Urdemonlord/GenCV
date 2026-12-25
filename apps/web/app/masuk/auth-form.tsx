@@ -7,6 +7,7 @@ import { Button, Field, Input } from '@/components/ds';
 import { authClient } from '@/lib/sync/auth-client';
 import { runSyncRound } from '@/lib/sync/client';
 import { authErrorMessage, type AuthMode } from '@/lib/sync/messages';
+import { getTurnstileToken } from '@/lib/turnstile-client';
 
 /** Hanya path lokal yang boleh jadi tujuan kembali — bukan URL luar (open redirect). */
 function safeCallbackURL(value: string | undefined): string {
@@ -50,13 +51,22 @@ export function AuthForm({
     try {
       // `name` is only sent when creating an account: Better Auth rejects it on sign-in, and
       // requiring it there would block every existing user.
+      // Captcha only on sign-up. Sign-in stays captcha-free so existing users are
+      // never locked out when Turnstile has a bad day.
+      const turnstileToken =
+        mode === 'daftar' ? await getTurnstileToken() : null;
       const result =
         mode === 'daftar'
-          ? await authClient.signUp.email({
-              email,
-              password,
-              name: name || email,
-            })
+          ? await authClient.signUp.email(
+              {
+                email,
+                password,
+                name: name || email,
+              },
+              turnstileToken
+                ? { headers: { 'x-turnstile-token': turnstileToken } }
+                : undefined,
+            )
           : await authClient.signIn.email({ email, password });
 
       if (result.error) {

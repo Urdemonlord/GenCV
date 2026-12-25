@@ -52,7 +52,7 @@ npx vitest run -u lib/cv/pdf/templates.snapshot.test.tsx
 | --- | --- | --- |
 | `GEMINI_API_KEY` | Untuk AI | Key dari project Gemini API **berbayar**. Kebijakan privasi bergantung pada ketentuan tier berbayar. |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Disarankan | Rate limit `/api/ai` yang dibagi semua instance. Tanpa ini, limit hanya per instance. |
-| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Opsional | Verifikasi Cloudflare Turnstile di `/api/ai`. Pasang keduanya atau tidak sama sekali. |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Opsional | Verifikasi Cloudflare Turnstile di `/api/ai`, daftar akun, minta reset password, dan form langganan kabar. Masuk tidak kena captcha. Pasang keduanya atau tidak sama sekali. |
 | `NEXT_PUBLIC_APP_URL` | Disarankan | Domain publik untuk canonical URL, sitemap, dan Open Graph. Di Vercel, tanpa ini dipakai domain produksi project. |
 | `DATABASE_URL`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` | Opsional | Sinkronisasi cloud. Tanpa ketiganya, aplikasi tetap berjalan penuh di perangkat dan `/api/auth` membalas 503. `BETTER_AUTH_SECRET` minimal 32 karakter (`openssl rand -base64 32`). Postgres harus bisa dijangkau dari Vercel (mis. Neon); socket lokal tidak bisa. |
 | `MEOWPAY_HOST`, `MEOWPAY_KEY`, `MEOWPAY_WEBHOOK_SECRET` | Opsional | Jual kredit AI lewat QRIS (panel MeowPay). Butuh juga variabel database/auth di atas. Lihat [Kredit AI](#kredit-ai). |
