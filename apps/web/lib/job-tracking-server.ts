@@ -3,6 +3,18 @@ import type { Database } from './sync/db';
 import { jobApplications } from './sync/schema';
 import type { JobTrackingEntry } from './job-tracking';
 
+/** Entries one account may hold. Per-request caps alone grow without bound. */
+export const MAX_TRACKING_PER_USER = 2000;
+
+export class TrackingQuotaError extends Error {
+  constructor() {
+    super(
+      `Kuota lamaran tercapai (maks ${MAX_TRACKING_PER_USER} entri per akun).`,
+    );
+    this.name = 'TrackingQuotaError';
+  }
+}
+
 /** Tabel dibuat sekali per proses, sama seperti subscribers. */
 const globalForTracking = globalThis as unknown as {
   gencvTrackingTable?: Promise<void>;
@@ -43,6 +55,14 @@ export async function applyTracking(
   entries: JobTrackingEntry[],
 ): Promise<JobTrackingEntry[]> {
   await ensureTrackingTable(db);
+  const owned = await db
+    .select({ jobUrl: jobApplications.jobUrl })
+    .from(jobApplications)
+    .where(eq(jobApplications.userId, userId));
+  const urls = new Set(owned.map((row) => row.jobUrl));
+  for (const entry of entries) urls.add(entry.jobUrl);
+  if (urls.size > MAX_TRACKING_PER_USER) throw new TrackingQuotaError();
+
   for (const entry of entries) {
     await db
       .insert(jobApplications)

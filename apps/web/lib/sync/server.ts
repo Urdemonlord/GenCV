@@ -21,6 +21,18 @@ import { documents } from './schema';
  * caller could read or overwrite another user's CV by naming their `user_id`.
  */
 
+/** Live documents one account may hold. A person has a handful of CVs; 100 is far past use. */
+export const MAX_DOCUMENTS_PER_USER = 100;
+
+export class DocumentQuotaError extends Error {
+  constructor() {
+    super(
+      `Kuota dokumen tercapai (maks ${MAX_DOCUMENTS_PER_USER} CV per akun).`,
+    );
+    this.name = 'DocumentQuotaError';
+  }
+}
+
 export interface Upsert {
   id: string;
   updatedAt: number;
@@ -57,13 +69,23 @@ const toRecord = (row: SyncRecord): SyncRecord => ({
  * Projected to the metadata columns on purpose: selecting the whole row would pull every JSONB
  * body out of Postgres to be discarded, on the request the client makes most often.
  */
-export async function listRecords(db: Database, userId: string): Promise<SyncRecord[]> {
-  const rows = await db.select(META).from(documents).where(eq(documents.userId, userId));
+export async function listRecords(
+  db: Database,
+  userId: string,
+): Promise<SyncRecord[]> {
+  const rows = await db
+    .select(META)
+    .from(documents)
+    .where(eq(documents.userId, userId));
   return rows.map(toRecord);
 }
 
 /** Reads one document's metadata under a row lock, or `null` when it does not exist. */
-async function lockOne(tx: Database, userId: string, id: string): Promise<SyncRecord | null> {
+async function lockOne(
+  tx: Database,
+  userId: string,
+  id: string,
+): Promise<SyncRecord | null> {
   const rows = await tx
     .select(META)
     .from(documents)
@@ -101,7 +123,22 @@ function canonicalize(upsert: Upsert): Upsert {
  * `(user_id, id)`. `onConflictDoNothing` let Postgres settle that race (it waits for the other
  * transaction), and a conflict is then re-read under a lock so the normal rule decides.
  */
-export async function applyUpserts(db: Database, userId: string, upserts: Upsert[]): Promise<void> {
+export async function applyUpserts(
+  db: Database,
+  userId: string,
+  upserts: Upsert[],
+): Promise<void> {
+  // Per-account quota, checked before any write: per-request caps alone let
+  // an account grow storage without bound by repeating requests. Projected
+  // live count only; updates and deletes of owned documents always pass.
+  const existing = await listRecords(db, userId);
+  const live = new Set(existing.filter((r) => !r.deleted).map((r) => r.id));
+  for (const upsert of upserts) {
+    if (upsert.deleted) live.delete(upsert.id);
+    else live.add(upsert.id);
+  }
+  if (live.size > MAX_DOCUMENTS_PER_USER) throw new DocumentQuotaError();
+
   for (const raw of upserts) {
     const upsert = canonicalize(raw);
     await db.transaction(async (tx) => {
@@ -121,11 +158,17 @@ export async function applyUpserts(db: Database, userId: string, upserts: Upsert
         await tx
           .update(documents)
           .set(values)
-          .where(and(eq(documents.userId, userId), eq(documents.id, upsert.id)));
+          .where(
+            and(eq(documents.userId, userId), eq(documents.id, upsert.id)),
+          );
         return;
       }
 
-      const inserted = await tx.insert(documents).values(values).onConflictDoNothing().returning({ id: documents.id });
+      const inserted = await tx
+        .insert(documents)
+        .values(values)
+        .onConflictDoNothing()
+        .returning({ id: documents.id });
       if (inserted.length > 0) return;
 
       // Another round inserted the same document first. Re-read it under a lock and let the
@@ -152,7 +195,11 @@ export async function applyUpserts(db: Database, userId: string, upserts: Upsert
  * anyway to feed the client's merge. Ids the user does not own simply do not appear — never
  * borrowed from another user.
  */
-export async function readFor(db: Database, userId: string, want: string[]): Promise<SyncOutcome> {
+export async function readFor(
+  db: Database,
+  userId: string,
+  want: string[],
+): Promise<SyncOutcome> {
   const wanted = new Set(want);
   const rows = await db
     .select({ ...META, body: documents.body })
@@ -164,7 +211,8 @@ export async function readFor(db: Database, userId: string, want: string[]): Pro
   for (const row of rows) {
     const record = toRecord(row);
     records.push(record);
-    if (wanted.has(row.id)) documentsOut.push({ ...record, body: row.body ?? null });
+    if (wanted.has(row.id))
+      documentsOut.push({ ...record, body: row.body ?? null });
   }
 
   return { records, documents: documentsOut };

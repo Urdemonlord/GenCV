@@ -4,7 +4,6 @@ import {
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
-import { isIP } from 'node:net';
 import { and, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import type { Database } from './sync/db';
 import { subscribers } from './sync/schema';
@@ -201,19 +200,7 @@ export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
-/** First syntactically valid IP in the proxy header chain, else 'unknown'. */
-export function clientIp(headers: Headers): string {
-  const candidates = [
-    headers.get('cf-connecting-ip'),
-    headers.get('x-forwarded-for')?.split(',')[0],
-    headers.get('x-real-ip'),
-  ];
-  for (const candidate of candidates) {
-    const ip = candidate?.trim();
-    if (ip && isIP(ip)) return ip;
-  }
-  return 'unknown';
-}
+export { clientIp } from './client-ip';
 
 function tokenMatches(token: string, hash: string | null): boolean {
   if (!hash) return false;

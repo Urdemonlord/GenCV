@@ -1,5 +1,6 @@
 import { getDb } from '@/lib/sync/db';
 import { rateLimit } from '@/lib/rate-limit';
+import { readJsonCapped } from '@/lib/http-body';
 import { SITE_URL } from '@/lib/seo';
 import {
   clientIp,
@@ -24,31 +25,27 @@ const GENERIC = {
 };
 
 export async function POST(request: Request) {
-  let email: unknown;
-  let keywords: unknown;
-  let frequency: unknown;
-  let city: unknown;
-  try {
-    const body = (await request.json()) as {
-      email?: unknown;
-      keywords?: unknown;
-      frequency?: unknown;
-      city?: unknown;
-    };
-    email = body?.email;
-    keywords = body?.keywords;
-    frequency = body?.frequency;
-    city = body?.city;
-  } catch {
-    return Response.json(GENERIC);
-  }
-
   const db = getDb();
   if (!db) return Response.json(GENERIC);
 
+  // Rate limit and byte cap before parsing: a giant body must not cost
+  // memory and CPU before either brake applies. Same generic answer.
   const ip = clientIp(request.headers);
   const limit = await rateLimit(`subscribe:${ip}`, 5, 60_000);
   if (!limit.ok) return Response.json(GENERIC);
+
+  const parsed = await readJsonCapped(request, 4096);
+  if (!parsed.ok) return Response.json(GENERIC);
+  const body = parsed.value as {
+    email?: unknown;
+    keywords?: unknown;
+    frequency?: unknown;
+    city?: unknown;
+  } | null;
+  const email = body?.email;
+  const keywords = body?.keywords;
+  const frequency = body?.frequency;
+  const city = body?.city;
 
   void requestSubscribe(
     email,

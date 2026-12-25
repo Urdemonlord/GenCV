@@ -1,7 +1,9 @@
 import { getAuth } from '@/lib/sync/auth';
 import { getDb } from '@/lib/sync/db';
 import { isTrackingEntry, type JobTrackingEntry } from '@/lib/job-tracking';
-import { applyTracking } from '@/lib/job-tracking-server';
+import { applyTracking, TrackingQuotaError } from '@/lib/job-tracking-server';
+import { readJsonCapped } from '@/lib/http-body';
+import { rateLimit } from '@/lib/rate-limit';
 
 /**
  * Sinkron status lamaran dan bookmark akun ini.
@@ -31,15 +33,30 @@ export async function POST(request: Request) {
       { status: 401 },
     );
   }
-  let entries: unknown;
-  try {
-    entries = ((await request.json()) as { entries?: unknown })?.entries;
-  } catch {
+  const limit = await rateLimit(`applications:${userId}`, 60, 60_000);
+  if (!limit.ok) {
     return Response.json(
-      { success: false, error: 'Body bukan JSON yang valid.' },
-      { status: 400 },
+      {
+        success: false,
+        error: 'Terlalu banyak sinkronisasi. Coba lagi sebentar lagi.',
+      },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfter) } },
     );
   }
+  const parsed = await readJsonCapped(request, 1024 * 1024);
+  if (!parsed.ok) {
+    return Response.json(
+      {
+        success: false,
+        error:
+          parsed.reason === 'too-large'
+            ? 'Body terlalu besar.'
+            : 'Body bukan JSON yang valid.',
+      },
+      { status: parsed.reason === 'too-large' ? 413 : 400 },
+    );
+  }
+  const entries = (parsed.value as { entries?: unknown } | null)?.entries;
   if (!Array.isArray(entries) || entries.length > MAX_ENTRIES) {
     return Response.json(
       { success: false, error: 'Field entries tidak valid.' },
@@ -66,6 +83,17 @@ export async function POST(request: Request) {
     }
     valid.push(entry);
   }
-  const merged = await applyTracking(db, userId, valid);
+  let merged;
+  try {
+    merged = await applyTracking(db, userId, valid);
+  } catch (error) {
+    if (error instanceof TrackingQuotaError) {
+      return Response.json(
+        { success: false, error: error.message },
+        { status: 413 },
+      );
+    }
+    throw error;
+  }
   return Response.json({ success: true, entries: merged });
 }

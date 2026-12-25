@@ -1,5 +1,6 @@
 import { getDb } from '@/lib/sync/db';
-import { rateLimit } from '@/lib/rate-limit';
+import { clientKey, rateLimit } from '@/lib/rate-limit';
+import { readJsonCapped } from '@/lib/http-body';
 import { recordView } from '@/lib/stats';
 
 /**
@@ -12,22 +13,19 @@ import { recordView } from '@/lib/stats';
 export const runtime = 'nodejs';
 
 export async function POST(request: Request) {
-  let path: unknown;
-  try {
-    path = ((await request.json()) as { path?: unknown })?.path;
-  } catch {
-    return new Response(null, { status: 400 });
-  }
-
   const db = getDb();
   if (!db) return new Response(null, { status: 204 });
 
-  const ip =
-    request.headers.get('cf-connecting-ip') ??
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    'unknown';
-  const limit = await rateLimit(`stats-view:${ip}`, 120, 60_000);
+  const limit = await rateLimit(
+    `stats-view:${clientKey(request.headers)}`,
+    120,
+    60_000,
+  );
   if (!limit.ok) return new Response(null, { status: 204 });
+
+  const parsed = await readJsonCapped(request, 2048);
+  if (!parsed.ok) return new Response(null, { status: 400 });
+  const path = (parsed.value as { path?: unknown } | null)?.path;
 
   try {
     const counted = await recordView(db, path);
