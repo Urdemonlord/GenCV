@@ -8,6 +8,7 @@ import {
   type Upsert,
 } from '@/lib/sync/server';
 import { rateLimit } from '@/lib/rate-limit';
+import { readJsonCapped } from '@/lib/http-body';
 import { isRecordLike, RECORD_LIMITS } from '@/lib/sync/merge';
 
 /**
@@ -141,24 +142,15 @@ export async function POST(request: Request) {
     );
   }
 
-  // Read as text and measure the bytes before parsing. Measuring the raw body is the only way
-  // to refuse an oversized request *before* paying to parse it; a per-document cap alone would
-  // let a hundred 100 MiB requests through the JSON parser first.
-  let text: string;
-  try {
-    text = await request.text();
-  } catch {
-    return badRequest('Body tidak bisa dibaca.');
+  // Streaming capped read, same helper as the other endpoints: the cap is
+  // enforced while reading, before JSON.parse buffers an oversized body.
+  const body = await readJsonCapped(request, MAX_REQUEST_BYTES);
+  if (!body.ok) {
+    return body.reason === 'too-large'
+      ? tooLarge('Permintaan sinkronisasi terlalu besar.')
+      : badRequest('Body bukan JSON yang valid.');
   }
-  if (bytesOf(text) > MAX_REQUEST_BYTES)
-    return tooLarge('Permintaan sinkronisasi terlalu besar.');
-
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    return badRequest('Body bukan JSON yang valid.');
-  }
+  const raw: unknown = body.value;
 
   const parsed = parseRequest(raw, Date.now());
   if (typeof parsed === 'string') return badRequest(parsed);
