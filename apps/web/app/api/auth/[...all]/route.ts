@@ -1,5 +1,7 @@
 import { toNextJsHandler } from 'better-auth/next-js';
 import { getAuth } from '@/lib/sync/auth';
+import { clientIp } from '@/lib/client-ip';
+import { authPathRequiresTurnstile, verifyTurnstile } from '@/lib/turnstile';
 
 /**
  * Better Auth's catch-all endpoint (sign-up, sign-in, session, sign-out, and future
@@ -15,13 +17,39 @@ import { getAuth } from '@/lib/sync/auth';
 export const runtime = 'nodejs';
 
 const unavailable = () =>
-  Response.json({ success: false, error: 'Sinkronisasi cloud belum dikonfigurasi di server ini.' }, { status: 503 });
+  Response.json(
+    {
+      success: false,
+      error: 'Sinkronisasi cloud belum dikonfigurasi di server ini.',
+    },
+    { status: 503 },
+  );
 
 type Handler = (request: Request) => Promise<Response>;
 
 /** Resolves the handler per request, or the 503 responder when sync is switched off. */
-function handlerFor(method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'): Handler {
+function handlerFor(
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
+): Handler {
   return async (request: Request) => {
+    // Captcha gate before Better Auth sees the request: sign-up and reset requests send
+    // email and create accounts, so they are the abuse surface. Sign-in passes through.
+    if (
+      method === 'POST' &&
+      authPathRequiresTurnstile(new URL(request.url).pathname) &&
+      !(await verifyTurnstile(
+        request.headers.get('x-turnstile-token'),
+        clientIp(request.headers),
+      ))
+    ) {
+      return Response.json(
+        {
+          message: 'Verifikasi keamanan gagal. Coba lagi.',
+          code: 'TURNSTILE_FAILED',
+        },
+        { status: 403 },
+      );
+    }
     const auth = getAuth();
     if (!auth) return unavailable();
     return toNextJsHandler(auth)[method](request);

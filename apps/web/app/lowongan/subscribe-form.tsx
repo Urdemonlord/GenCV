@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react';
 import { Mail } from 'lucide-react';
+import { getTurnstileToken } from '@/lib/turnstile-client';
 
 /**
  * New-jobs digest signup, weekly or daily, with optional keywords and city.
@@ -23,9 +24,13 @@ export function SubscribeForm() {
     if (!email || busy) return;
     setBusy(true);
     try {
+      const turnstileToken = await getTurnstileToken();
       await fetch('/api/subscribe', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          ...(turnstileToken ? { 'x-turnstile-token': turnstileToken } : {}),
+        },
         body: JSON.stringify({ email, keywords, frequency, city }),
       });
     } catch {
