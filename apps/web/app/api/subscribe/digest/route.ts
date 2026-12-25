@@ -1,6 +1,7 @@
 import { getDb } from '@/lib/sync/db';
 import { SITE_URL } from '@/lib/seo';
 import { fetchHunterFeed } from '@/lib/cv/hunter-feed';
+import { readJsonCapped } from '@/lib/http-body';
 import { jobSlug } from '@/lib/cv/hunter';
 import {
   drizzleSubscriberStore,
@@ -27,12 +28,12 @@ export async function POST(request: Request) {
   }
   let frequencyRaw: unknown =
     new URL(request.url).searchParams.get('frequency') ?? undefined;
-  try {
-    const body = (await request.json()) as { frequency?: unknown } | null;
+  const parsed = await readJsonCapped(request, 4096);
+  if (parsed.ok) {
+    const body = parsed.value as { frequency?: unknown } | null;
     if (body?.frequency !== undefined) frequencyRaw = body.frequency;
-  } catch {
-    // Badan kosong berarti mingguan, perilaku cron lama.
   }
+  // Badan kosong atau rusak berarti mingguan, perilaku cron lama.
   const frequency =
     frequencyRaw === undefined ? 'weekly' : normalizeFrequency(frequencyRaw);
   if (!frequency) {

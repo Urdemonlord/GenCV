@@ -1,6 +1,7 @@
 import { getAuth } from '@/lib/sync/auth';
 import { getDb } from '@/lib/sync/db';
-import { applyUpserts, listRecords, readFor, type Upsert } from '@/lib/sync/server';
+import { applyUpserts, DocumentQuotaError, listRecords, readFor, type Upsert } from '@/lib/sync/server';
+import { rateLimit } from '@/lib/rate-limit';
 import { isRecordLike, RECORD_LIMITS } from '@/lib/sync/merge';
 
 /**
@@ -100,6 +101,14 @@ export async function POST(request: Request) {
   if ('response' in session) return session.response;
   const { db, userId } = session;
 
+  const limit = await rateLimit(`sync:${userId}`, 60, 60_000);
+  if (!limit.ok) {
+    return Response.json(
+      { success: false, error: 'Terlalu banyak sinkronisasi. Coba lagi sebentar lagi.' },
+      { status: 429, headers: { 'Retry-After': String(limit.retryAfter) } },
+    );
+  }
+
   // Read as text and measure the bytes before parsing. Measuring the raw body is the only way
   // to refuse an oversized request *before* paying to parse it; a per-document cap alone would
   // let a hundred 100 MiB requests through the JSON parser first.
@@ -129,7 +138,12 @@ export async function POST(request: Request) {
     if (encoded !== null && bytesOf(encoded) > MAX_BODY_BYTES) return tooLarge('Isi CV terlalu besar.');
   }
 
-  await applyUpserts(db, userId, upserts);
+  try {
+    await applyUpserts(db, userId, upserts);
+  } catch (error) {
+    if (error instanceof DocumentQuotaError) return tooLarge(error.message);
+    throw error;
+  }
   const outcome = await readFor(db, userId, want);
   return Response.json({ success: true, ...outcome });
 }

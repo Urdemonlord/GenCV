@@ -1,6 +1,7 @@
 import { getDb } from '@/lib/sync/db';
 import { SITE_URL } from '@/lib/seo';
 import { drizzleSubscriberStore, unsubscribe } from '@/lib/subscribe';
+import { readJsonCapped } from '@/lib/http-body';
 
 /**
  * Unsubscribe action, called by POST from the /berhenti-berlangganan landing page.
@@ -11,12 +12,9 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: Request) {
-  let token: unknown;
-  try {
-    token = ((await request.json()) as { token?: unknown })?.token;
-  } catch {
-    return Response.json({ ok: false });
-  }
+  const parsed = await readJsonCapped(request, 4096);
+  if (!parsed.ok) return Response.json({ ok: false });
+  const token = (parsed.value as { token?: unknown } | null)?.token;
   const db = getDb();
   if (!db) return Response.json({ ok: false });
   const ok = await unsubscribe(token, {

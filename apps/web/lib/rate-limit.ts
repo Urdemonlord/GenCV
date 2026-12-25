@@ -60,6 +60,4 @@ export async function rateLimit(key: string, limit: number, windowMs: number): P
   return memoryLimit(key, limit, windowMs);
 }
 
-export function clientKey(headers: Headers): string {
-  return headers.get('x-forwarded-for')?.split(',')[0]?.trim() || headers.get('x-real-ip') || 'unknown';
-}
+export { clientIp as clientKey } from './client-ip';

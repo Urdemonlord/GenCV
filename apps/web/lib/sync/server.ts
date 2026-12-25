@@ -21,6 +21,16 @@ import { documents } from './schema';
  * caller could read or overwrite another user's CV by naming their `user_id`.
  */
 
+/** Live documents one account may hold. A person has a handful of CVs; 100 is far past use. */
+export const MAX_DOCUMENTS_PER_USER = 100;
+
+export class DocumentQuotaError extends Error {
+  constructor() {
+    super(`Kuota dokumen tercapai (maks ${MAX_DOCUMENTS_PER_USER} CV per akun).`);
+    this.name = 'DocumentQuotaError';
+  }
+}
+
 export interface Upsert {
   id: string;
   updatedAt: number;
@@ -102,6 +112,17 @@ function canonicalize(upsert: Upsert): Upsert {
  * transaction), and a conflict is then re-read under a lock so the normal rule decides.
  */
 export async function applyUpserts(db: Database, userId: string, upserts: Upsert[]): Promise<void> {
+  // Per-account quota, checked before any write: per-request caps alone let
+  // an account grow storage without bound by repeating requests. Projected
+  // live count only; updates and deletes of owned documents always pass.
+  const existing = await listRecords(db, userId);
+  const live = new Set(existing.filter((r) => !r.deleted).map((r) => r.id));
+  for (const upsert of upserts) {
+    if (upsert.deleted) live.delete(upsert.id);
+    else live.add(upsert.id);
+  }
+  if (live.size > MAX_DOCUMENTS_PER_USER) throw new DocumentQuotaError();
+
   for (const raw of upserts) {
     const upsert = canonicalize(raw);
     await db.transaction(async (tx) => {

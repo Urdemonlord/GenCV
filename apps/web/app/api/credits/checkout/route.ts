@@ -2,6 +2,7 @@ import { isBillingConfigured } from '@/lib/billing/config';
 import { BillingError, createCheckout, panelFromEnv } from '@/lib/billing/server';
 import { sessionUserId } from '@/lib/billing/session';
 import { rateLimit } from '@/lib/rate-limit';
+import { readJsonCapped } from '@/lib/http-body';
 import { getDb } from '@/lib/sync/db';
 
 export const runtime = 'nodejs';
@@ -18,12 +19,9 @@ export async function POST(request: Request) {
     return fail(429, 'Terlalu banyak percobaan pembayaran. Coba lagi nanti.');
   }
 
-  let packId: unknown;
-  try {
-    ({ packId } = await request.json());
-  } catch {
-    return fail(400, 'Permintaan tidak valid.');
-  }
+  const parsed = await readJsonCapped(request, 4096);
+  if (!parsed.ok) return fail(400, 'Permintaan tidak valid.');
+  const packId = (parsed.value as { packId?: unknown } | null)?.packId;
   if (typeof packId !== 'string') return fail(400, 'Pilih paket kredit.');
 
   try {
