@@ -36,7 +36,10 @@ export async function POST(request: Request) {
   const limit = await rateLimit(`applications:${userId}`, 60, 60_000);
   if (!limit.ok) {
     return Response.json(
-      { success: false, error: 'Terlalu banyak sinkronisasi. Coba lagi sebentar lagi.' },
+      {
+        success: false,
+        error: 'Terlalu banyak sinkronisasi. Coba lagi sebentar lagi.',
+      },
       { status: 429, headers: { 'Retry-After': String(limit.retryAfter) } },
     );
   }

@@ -8,7 +8,9 @@ export const MAX_TRACKING_PER_USER = 2000;
 
 export class TrackingQuotaError extends Error {
   constructor() {
-    super(`Kuota lamaran tercapai (maks ${MAX_TRACKING_PER_USER} entri per akun).`);
+    super(
+      `Kuota lamaran tercapai (maks ${MAX_TRACKING_PER_USER} entri per akun).`,
+    );
     this.name = 'TrackingQuotaError';
   }
 }

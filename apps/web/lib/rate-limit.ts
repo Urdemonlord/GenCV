@@ -11,7 +11,11 @@ export interface RateLimitResult {
 
 const windows = new Map<string, { count: number; resetAt: number }>();
 
-function memoryLimit(key: string, limit: number, windowMs: number): RateLimitResult {
+function memoryLimit(
+  key: string,
+  limit: number,
+  windowMs: number,
+): RateLimitResult {
   const now = Date.now();
   const current = windows.get(key);
   if (!current || current.resetAt <= now) {
@@ -29,10 +33,19 @@ function memoryLimit(key: string, limit: number, windowMs: number): RateLimitRes
     : { ok: false, retryAfter: Math.ceil((current.resetAt - now) / 1000) };
 }
 
-async function redisLimit(url: string, token: string, key: string, limit: number, windowMs: number): Promise<RateLimitResult> {
+async function redisLimit(
+  url: string,
+  token: string,
+  key: string,
+  limit: number,
+  windowMs: number,
+): Promise<RateLimitResult> {
   const response = await fetch(`${url.replace(/\/$/, '')}/pipeline`, {
     method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
     body: JSON.stringify([
       ['INCR', key],
       ['PEXPIRE', key, String(windowMs), 'NX'],
@@ -40,14 +53,19 @@ async function redisLimit(url: string, token: string, key: string, limit: number
     ]),
     cache: 'no-store',
   });
-  if (!response.ok) throw new Error(`Rate limit store responded ${response.status}`);
+  if (!response.ok)
+    throw new Error(`Rate limit store responded ${response.status}`);
   const [count, , ttl] = (await response.json()) as { result: number }[];
   return count.result <= limit
     ? { ok: true, retryAfter: 0 }
     : { ok: false, retryAfter: Math.max(1, Math.ceil(ttl.result / 1000)) };
 }
 
-export async function rateLimit(key: string, limit: number, windowMs: number): Promise<RateLimitResult> {
+export async function rateLimit(
+  key: string,
+  limit: number,
+  windowMs: number,
+): Promise<RateLimitResult> {
   const url = process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (url && token) {

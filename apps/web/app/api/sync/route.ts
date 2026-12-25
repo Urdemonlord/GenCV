@@ -1,6 +1,12 @@
 import { getAuth } from '@/lib/sync/auth';
 import { getDb } from '@/lib/sync/db';
-import { applyUpserts, DocumentQuotaError, listRecords, readFor, type Upsert } from '@/lib/sync/server';
+import {
+  applyUpserts,
+  DocumentQuotaError,
+  listRecords,
+  readFor,
+  type Upsert,
+} from '@/lib/sync/server';
 import { rateLimit } from '@/lib/rate-limit';
 import { isRecordLike, RECORD_LIMITS } from '@/lib/sync/merge';
 
@@ -30,11 +36,19 @@ const MAX_REQUEST_BYTES = 4 * 1024 * 1024;
 const MAX_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
 
 const unavailable = () =>
-  Response.json({ success: false, error: 'Sinkronisasi cloud belum dikonfigurasi di server ini.' }, { status: 503 });
+  Response.json(
+    {
+      success: false,
+      error: 'Sinkronisasi cloud belum dikonfigurasi di server ini.',
+    },
+    { status: 503 },
+  );
 
-const badRequest = (error: string) => Response.json({ success: false, error }, { status: 400 });
+const badRequest = (error: string) =>
+  Response.json({ success: false, error }, { status: 400 });
 
-const tooLarge = (error: string) => Response.json({ success: false, error }, { status: 413 });
+const tooLarge = (error: string) =>
+  Response.json({ success: false, error }, { status: 413 });
 
 interface ParsedRequest {
   upserts: Upsert[];
@@ -45,25 +59,29 @@ interface ParsedRequest {
 const bytesOf = (text: string) => Buffer.byteLength(text, 'utf8');
 
 function parseRequest(value: unknown, now: number): ParsedRequest | string {
-  if (typeof value !== 'object' || value === null) return 'Body harus berupa objek JSON.';
+  if (typeof value !== 'object' || value === null)
+    return 'Body harus berupa objek JSON.';
   const { upserts, want } = value as Record<string, unknown>;
 
   const parsedUpserts: Upsert[] = [];
   if (upserts !== undefined) {
     if (!Array.isArray(upserts)) return 'Field `upserts` harus berupa array.';
-    if (upserts.length > MAX_UPSERTS) return `Terlalu banyak upsert (maks ${MAX_UPSERTS}).`;
+    if (upserts.length > MAX_UPSERTS)
+      return `Terlalu banyak upsert (maks ${MAX_UPSERTS}).`;
     for (const entry of upserts) {
       if (!isRecordLike(entry)) return 'Ada record dengan bentuk tidak valid.';
       // `Date.now()` is ~1.7e12. Accepting the far future would let one write win every
       // conflict forever and make the document uneditable through sync, so only a plausible
       // clock skew is allowed.
-      if (entry.updatedAt > now + MAX_CLOCK_SKEW_MS) return 'Timestamp record terlalu jauh di masa depan.';
+      if (entry.updatedAt > now + MAX_CLOCK_SKEW_MS)
+        return 'Timestamp record terlalu jauh di masa depan.';
 
       const body = (entry as unknown as Record<string, unknown>).body ?? null;
       // The tombstone invariant, checked before the database constraint is reached: a live
       // document needs a body and a tombstone must not have one. A 400 with a clear message
       // beats a constraint violation the client cannot interpret.
-      if (entry.deleted !== (body === null)) return 'Record dan body tidak konsisten (invarian tombstone).';
+      if (entry.deleted !== (body === null))
+        return 'Record dan body tidak konsisten (invarian tombstone).';
       parsedUpserts.push({ ...entry, body });
     }
   }
@@ -71,9 +89,14 @@ function parseRequest(value: unknown, now: number): ParsedRequest | string {
   const parsedWant: string[] = [];
   if (want !== undefined) {
     if (!Array.isArray(want)) return 'Field `want` harus berupa array.';
-    if (want.length > MAX_WANT) return `Terlalu banyak id di \`want\` (maks ${MAX_WANT}).`;
+    if (want.length > MAX_WANT)
+      return `Terlalu banyak id di \`want\` (maks ${MAX_WANT}).`;
     for (const id of want) {
-      if (typeof id !== 'string' || id.length === 0 || id.length > RECORD_LIMITS.idLength) {
+      if (
+        typeof id !== 'string' ||
+        id.length === 0 ||
+        id.length > RECORD_LIMITS.idLength
+      ) {
         return 'Field `want` memuat id tidak valid.';
       }
       parsedWant.push(id);
@@ -91,7 +114,13 @@ async function authenticate(request: Request) {
 
   const session = await auth.api.getSession({ headers: request.headers });
   const userId = session?.user.id;
-  if (!userId) return { response: Response.json({ success: false, error: 'Perlu masuk dulu.' }, { status: 401 }) } as const;
+  if (!userId)
+    return {
+      response: Response.json(
+        { success: false, error: 'Perlu masuk dulu.' },
+        { status: 401 },
+      ),
+    } as const;
 
   return { db, userId } as const;
 }
@@ -104,7 +133,10 @@ export async function POST(request: Request) {
   const limit = await rateLimit(`sync:${userId}`, 60, 60_000);
   if (!limit.ok) {
     return Response.json(
-      { success: false, error: 'Terlalu banyak sinkronisasi. Coba lagi sebentar lagi.' },
+      {
+        success: false,
+        error: 'Terlalu banyak sinkronisasi. Coba lagi sebentar lagi.',
+      },
       { status: 429, headers: { 'Retry-After': String(limit.retryAfter) } },
     );
   }
@@ -118,7 +150,8 @@ export async function POST(request: Request) {
   } catch {
     return badRequest('Body tidak bisa dibaca.');
   }
-  if (bytesOf(text) > MAX_REQUEST_BYTES) return tooLarge('Permintaan sinkronisasi terlalu besar.');
+  if (bytesOf(text) > MAX_REQUEST_BYTES)
+    return tooLarge('Permintaan sinkronisasi terlalu besar.');
 
   let raw: unknown;
   try {
@@ -135,7 +168,8 @@ export async function POST(request: Request) {
     // Byte length, not `String.length`: that counts UTF-16 code units, so a CV full of
     // non-ASCII text would pass a 512 KiB check while being several times larger in bytes.
     const encoded = upsert.body === null ? null : JSON.stringify(upsert.body);
-    if (encoded !== null && bytesOf(encoded) > MAX_BODY_BYTES) return tooLarge('Isi CV terlalu besar.');
+    if (encoded !== null && bytesOf(encoded) > MAX_BODY_BYTES)
+      return tooLarge('Isi CV terlalu besar.');
   }
 
   try {
