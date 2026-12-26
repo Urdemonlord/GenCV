@@ -1,5 +1,30 @@
 /** @type {import('next').NextConfig} */
+const securityHeaders = [
+  { key: 'X-Frame-Options', value: 'DENY' },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+  { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+  {
+    key: 'Content-Security-Policy',
+    value: [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https:",
+      "font-src 'self' data:",
+      "connect-src 'self' https:",
+      "frame-src https://challenges.cloudflare.com",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "object-src 'none'",
+    ].join('; '),
+  },
+];
+
 const nextConfig = {
+  async headers() {
+    return [{ source: '/:path*', headers: securityHeaders }];
+  },
   images: {
     formats: ['image/avif', 'image/webp'],
   },
@@ -9,12 +34,12 @@ const nextConfig = {
   webpack: (config, { isServer }) => {
     if (!isServer) {
       // Keep the server-only Google AI SDK out of client bundles
-      config.resolve.alias['@google/genai'] = false
+      config.resolve.alias['@google/genai'] = false;
       // pdf.js references the Node-only `canvas` package; the browser never needs it
-      config.resolve.alias['canvas'] = false
+      config.resolve.alias['canvas'] = false;
     }
 
-    return config
+    return config;
   },
 };
 

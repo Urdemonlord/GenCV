@@ -25,10 +25,12 @@ describe('parseHunterJobs', () => {
       job(),
       job({ title: '' }),
       job({ job_url: '' }),
+      job({ job_url: 'javascript:alert(1)' }),
+      job({ job_url: 'data:text/html,halo' }),
       'not-an-object',
     ]);
     expect(jobs).toHaveLength(1);
-    expect(skipped).toBe(3);
+    expect(skipped).toBe(5);
     expect(jobs[0].title).toBe('Golang Developer');
     expect(jobs[0].datePosted).toBe('2026-11-02');
   });

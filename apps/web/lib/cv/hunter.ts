@@ -234,7 +234,7 @@ export function parseHunterJobs(parsed: unknown): HunterParseResult {
     const record = entry as Record<string, unknown>;
     const title = asText(record.title);
     const company = asText(record.company);
-    const jobUrl = asText(record.job_url ?? record.jobUrl);
+    const jobUrl = asHttpUrl(record.job_url ?? record.jobUrl);
     if (!title || !company || !jobUrl) {
       skipped += 1;
       continue;
