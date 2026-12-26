@@ -59,7 +59,19 @@ function handlerFor(
     const ip = clientIp(request.headers);
     headers.set('cf-connecting-ip', ip);
     headers.set('x-forwarded-for', ip);
-    return toNextJsHandler(auth)[method](new Request(request, { headers }));
+    // A fresh Request, not a clone of the Next request: cloning it loses
+    // private state and every auth call 500s.
+    const body =
+      method === 'GET'
+        ? undefined
+        : await request.arrayBuffer();
+    return toNextJsHandler(auth)[method](
+      new Request(request.url, {
+        method,
+        headers,
+        body: body && body.byteLength > 0 ? body : undefined,
+      }),
+    );
   };
 }
 
