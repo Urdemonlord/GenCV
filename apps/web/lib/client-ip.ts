@@ -45,7 +45,8 @@ function ipToBigInt(ip: string): { value: bigint; bits: number } | null {
   const version = isIP(ip);
   if (version === 4) {
     let value = BigInt(0);
-    for (const part of ip.split('.')) value = (value << BigInt(8)) | BigInt(part);
+    for (const part of ip.split('.'))
+      value = (value << BigInt(8)) | BigInt(part);
     return { value, bits: 32 };
   }
   if (version === 6) {
