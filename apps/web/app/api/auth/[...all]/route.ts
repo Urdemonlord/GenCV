@@ -67,10 +67,15 @@ function handlerFor(
     if (method !== 'GET') {
       const read = await readBodyCapped(request, 64 * 1024);
       if (!read.ok)
-        return Response.json(
-          { message: 'Body terlalu besar', code: 'BODY_TOO_LARGE' },
-          { status: read.reason === 'too-large' ? 413 : 400 },
-        );
+        return read.reason === 'too-large'
+          ? Response.json(
+              { message: 'Body terlalu besar', code: 'BODY_TOO_LARGE' },
+              { status: 413 },
+            )
+          : Response.json(
+              { message: 'Body tidak valid', code: 'BODY_INVALID' },
+              { status: 400 },
+            );
       body = read.body;
     }
     return toNextJsHandler(auth)[method](

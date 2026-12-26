@@ -61,5 +61,23 @@ describe('auth handler', () => {
       }),
     );
     expect(big.status).toBe(413);
+    expect(await big.json()).toMatchObject({ code: 'BODY_TOO_LARGE' });
+
+    const broken = new ReadableStream({
+      pull(controller) {
+        controller.error(new Error('stream putus'));
+      },
+    });
+    const invalid = await POST(
+      new Request('https://ayokerja.meowlabs.id/api/auth/sign-in/email', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: broken,
+        // Node fetch needs duplex for stream bodies.
+        duplex: 'half',
+      } as RequestInit),
+    );
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toMatchObject({ code: 'BODY_INVALID' });
   });
 });
