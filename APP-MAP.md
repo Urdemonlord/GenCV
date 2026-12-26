@@ -56,6 +56,7 @@ Aturan: agent yang mengubah, menambah, atau menghapus layar UI wajib memperbarui
 | `POST /api/ai`                                                                                | Asisten AI editor                                                             | `apps/web/app/api/ai/route.ts`                           |
 | `/api/credits`, `/api/credits/checkout`, `/api/credits/payments/[id]`, `/api/credits/webhook` | Kredit AI dan pembayaran                                                      | `apps/web/app/api/credits/route.ts` dan folder yang sama |
 | `GET /feed.xml`                                                                               | RSS artikel                                                                   | `apps/web/app/feed.xml/route.ts`                         |
+| `POST /api/mcp`                                                                               | MCP read-only publik: search_jobs, get_job, job_stats, match_cv               | `apps/web/app/api/mcp/route.ts`                          |
 
 ## Logika pemilik
 

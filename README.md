@@ -76,6 +76,31 @@ Setup panel: buat API key (scope `orders:create`, `orders:read`) → `MEOWPAY_KE
 
 Test integrasi (`lib/billing/credits.integration.test.ts`) memakai Postgres asli lewat `TEST_DATABASE_URL`, seperti test sync.
 
+## MCP Ayo Kerja
+
+Feed lowongan bisa dibaca agent lewat MCP (Model Context Protocol), read-only dan tanpa login, di `https://ayokerja.meowlabs.id/api/mcp`. Transport streamable HTTP tanpa sesi, satu pesan JSON-RPC per POST.
+
+Tool yang tersedia:
+
+- `search_jobs`: cari lowongan, saringan query, remote atau onsite, kota, gaji minimum IDR per bulan, tanpa pengalaman, tanpa ijazah, limit.
+- `get_job`: detail satu lowongan dengan deskripsi penuh, dari `job_url` atau `id`.
+- `job_stats`: total, remote, onsite, bergaji, dan jumlah per sumber.
+- `match_cv`: cocokkan teks CV dengan satu lowongan, skor kata kunci skill yang sama dengan Job Match. Teks CV tidak disimpan.
+
+Tidak ada tool kirim lamaran dan tidak ada akses akun. Lamaran tetap dikirim pengguna sendiri di sumber aslinya.
+
+Contoh konfigurasi klien MCP:
+
+```json
+{
+  "mcpServers": {
+    "ayo-kerja": {
+      "url": "https://ayokerja.meowlabs.id/api/mcp"
+    }
+  }
+}
+```
+
 ## Deploy (Vercel)
 
 - Root directory: `apps/web`. PDF dan DOCX dibuat di browser, jadi tidak butuh Chromium di server.
