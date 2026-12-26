@@ -18,6 +18,12 @@ describe('isCloudflareIp', () => {
     expect(isCloudflareIp('104.32.0.1')).toBe(false);
     expect(isCloudflareIp('2001:db8::1')).toBe(false);
     expect(isCloudflareIp('bukan-ip')).toBe(false);
+    // IPv4-mapped spellings normalize to the v4 address.
+    expect(isCloudflareIp('::ffff:104.16.5.5')).toBe(true);
+    expect(isCloudflareIp('0:0:0:0:0:ffff:104.16.5.5')).toBe(true);
+    expect(isCloudflareIp('::ffff:6810:0505')).toBe(true);
+    expect(isCloudflareIp('::ffff:203.0.113.7')).toBe(false);
+    expect(isCloudflareIp('0:0:0:0:0:ffff:cb00:7107')).toBe(false);
   });
 });
 
@@ -79,15 +85,34 @@ describe('clientIp', () => {
     ).toBe('203.0.113.7');
   });
 
-  it('ignores the forged first x-forwarded-for entry without a peer', () => {
-    const a = clientIp(
-      h({ 'x-forwarded-for': '198.51.100.99, 203.0.113.7, 172.16.0.1' }),
-    );
-    const b = clientIp(
-      h({ 'x-forwarded-for': '192.0.2.55, 203.0.113.7, 172.16.0.1' }),
-    );
-    expect(a).toBe('203.0.113.7');
-    expect(b).toBe(a);
+  it('trusts nothing without a valid peer', () => {
+    expect(
+      clientIp(
+        h({
+          'cf-connecting-ip': '203.0.113.7',
+          'x-forwarded-for': '198.51.100.99, 203.0.113.7, 104.16.5.5',
+        }),
+      ),
+    ).toBe('unknown');
+    expect(
+      clientIp(
+        h({
+          'x-real-ip': 'bukan-ip',
+          'x-forwarded-for': '203.0.113.7, 104.16.5.5',
+        }),
+      ),
+    ).toBe('unknown');
+  });
+
+  it('recognizes an IPv4-mapped Cloudflare peer', () => {
+    expect(
+      clientIp(
+        h({
+          'x-real-ip': '::ffff:104.16.5.5',
+          'cf-connecting-ip': '203.0.113.7',
+        }),
+      ),
+    ).toBe('203.0.113.7');
   });
 
   it('rejects garbage and falls back to unknown', () => {

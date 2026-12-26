@@ -10,12 +10,14 @@ import { isIP } from 'node:net';
  * `cf-connecting-ip` is trusted only when the peer (`x-real-ip`) is in a
  * published Cloudflare range. A non-Cloudflare peer is the client itself:
  * its address keys the bucket and forged headers are ignored. Without a
- * peer header (local development), `cf-connecting-ip` is ignored and the
- * XFF entry second from the end is used, because the first entry is
- * client-controlled and rotating it minted a fresh rate-limit bucket.
+ * valid peer header nothing in the chain is proven, so the fixed
+ * `unknown` bucket is used rather than a forgeable XFF entry.
  */
 
 // Published at https://www.cloudflare.com/ips/ (checked 2026-12-26).
+// Refresh by copying both lists from that page and rerunning
+// client-ip.test.ts. Stale ranges fail closed: a new edge is treated as a
+// direct peer and keys its own bucket, never a forged visitor.
 const CLOUDFLARE_RANGES = [
   '173.245.48.0/20',
   '103.21.244.0/22',
@@ -50,7 +52,20 @@ function ipToBigInt(ip: string): { value: bigint; bits: number } | null {
     return { value, bits: 32 };
   }
   if (version === 6) {
-    const [head, tail] = ip.split('::');
+    // An IPv4 tail counts as two groups. Rewrite it as hex groups first
+    // so the zero-compression count stays right for every spelling:
+    // ::ffff:104.16.5.5 and 0:0:0:0:0:ffff:104.16.5.5 alike.
+    let text = ip;
+    if (text.includes('.')) {
+      const cut = text.lastIndexOf(':');
+      const v4 = text.slice(cut + 1);
+      if (isIP(v4) !== 4) return null;
+      const octets = v4.split('.').map(Number);
+      const hi = ((octets[0] << 8) | octets[1]).toString(16);
+      const lo = ((octets[2] << 8) | octets[3]).toString(16);
+      text = `${text.slice(0, cut + 1)}${hi}:${lo}`;
+    }
+    const [head, tail] = text.split('::');
     const headParts = head ? head.split(':') : [];
     const tailParts = tail ? tail.split(':') : [];
     const missing = 8 - headParts.length - tailParts.length;
@@ -61,16 +76,11 @@ function ipToBigInt(ip: string): { value: bigint; bits: number } | null {
       ...tailParts,
     ];
     let value = BigInt(0);
-    for (const part of parts) {
-      // An IPv4 tail such as ::ffff:203.0.113.7 counts as two groups.
-      if (part.includes('.')) {
-        if (isIP(part) !== 4) return null;
-        for (const octet of part.split('.'))
-          value = (value << BigInt(8)) | BigInt(octet);
-      } else {
-        value = (value << BigInt(16)) | BigInt(parseInt(part || '0', 16));
-      }
-    }
+    for (const part of parts)
+      value = (value << BigInt(16)) | BigInt(parseInt(part || '0', 16));
+    // IPv4-mapped ::ffff:a.b.c.d normalizes to the v4 address.
+    if (value >> BigInt(32) === BigInt(0xffff))
+      return { value: value & BigInt(0xffffffff), bits: 32 };
     return { value, bits: 128 };
   }
   return null;
@@ -92,21 +102,21 @@ export function isCloudflareIp(ip: string): boolean {
 
 export function clientIp(headers: Headers): string {
   const peer = headers.get('x-real-ip')?.trim();
-  if (peer && isIP(peer)) {
-    if (!isCloudflareIp(peer)) return peer;
-    const cf = headers.get('cf-connecting-ip')?.trim();
-    if (cf && isIP(cf)) return cf;
-    // Cloudflare peer without a usable cf header: fall through to XFF,
-    // whose last entry is the edge nginx appended.
-  }
+  // No valid peer from nginx means nothing in the chain is proven.
+  // A fixed bucket cannot be rotated by forging headers.
+  if (!peer || !isIP(peer)) return 'unknown';
+  if (!isCloudflareIp(peer)) return peer;
 
+  const cf = headers.get('cf-connecting-ip')?.trim();
+  if (cf && isIP(cf)) return cf;
+
+  // Cloudflare peer without a usable cf header: XFF second from the end
+  // is the visitor Cloudflare appended, before nginx appended the edge.
   const chain = (headers.get('x-forwarded-for') ?? '')
     .split(',')
     .map((entry) => entry.trim())
     .filter(Boolean);
-  const candidate = chain.length >= 2 ? chain[chain.length - 2] : chain[0];
+  const candidate = chain.length >= 2 ? chain[chain.length - 2] : undefined;
   if (candidate && isIP(candidate)) return candidate;
-
-  if (peer && isIP(peer)) return peer;
-  return 'unknown';
+  return peer;
 }

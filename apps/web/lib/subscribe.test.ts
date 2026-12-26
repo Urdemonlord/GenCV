@@ -430,8 +430,9 @@ describe('clientIp', () => {
     expect(
       clientIp(
         h({
+          'x-real-ip': '104.16.5.5',
           'cf-connecting-ip': 'bukan-ip',
-          'x-forwarded-for': '198.51.100.2, 10.0.0.1',
+          'x-forwarded-for': '198.51.100.2, 104.16.5.5',
         }),
       ),
     ).toBe('198.51.100.2');
