@@ -16,6 +16,7 @@ import { PageHero } from '../components/landing/page-hero';
 import { useToast } from '@/hooks/use-toast';
 import { analyzeCv } from '@/lib/cv/analysis/analyze';
 import { isCvLike, normalizeCV } from '@/lib/cv/normalize';
+import { isCvImportTooLarge } from '@/lib/cv/import-file';
 import {
   createDocument,
   deleteDocument,
@@ -128,6 +129,14 @@ export function CvList() {
 
   const importFile = (file: File | undefined) => {
     if (!file) return;
+    if (isCvImportTooLarge(file)) {
+      toast({
+        variant: 'destructive',
+        title: 'File terlalu besar',
+        description: 'Impor JSON maksimal 2 MB.',
+      });
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {

@@ -35,6 +35,17 @@ describe('parseHunterJobs', () => {
     expect(jobs[0].datePosted).toBe('2026-11-02');
   });
 
+  it('menerima skema huruf besar dan menolak URL tanpa host', () => {
+    const { jobs, skipped } = parseHunterJobs([
+      job({ job_url: 'HTTPS://example.com/jobs/2' }),
+      job({ job_url: 'https://' }),
+      job({ job_url: 'https://:443/x' }),
+    ]);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].jobUrl).toBe('HTTPS://example.com/jobs/2');
+    expect(skipped).toBe(2);
+  });
+
   it('de-duplicates by job URL, keeping the first listing', () => {
     const { jobs } = parseHunterJobs([job(), job({ site: 'indeed' })]);
     expect(jobs).toHaveLength(1);

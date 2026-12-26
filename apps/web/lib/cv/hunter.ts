@@ -96,7 +96,15 @@ const asCheckedDate = (value: unknown): string =>
  */
 const asHttpUrl = (value: unknown): string => {
   const url = asText(value);
-  return url.startsWith('https://') || url.startsWith('http://') ? url : '';
+  try {
+    const parsed = new URL(url);
+    return (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      parsed.hostname
+      ? url
+      : '';
+  } catch {
+    return '';
+  }
 };
 
 const SALARY_PERIOD: Record<string, JobSalary['interval']> = {

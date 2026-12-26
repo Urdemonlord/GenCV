@@ -19,6 +19,7 @@ import {
   shareCvPdf,
 } from '@/lib/cv/download';
 import { isCvLike, normalizeCV } from '@/lib/cv/normalize';
+import { isCvImportTooLarge } from '@/lib/cv/import-file';
 import type { CV } from '@/lib/cv/model';
 import type { CvUpdate } from '@/lib/cv/use-cv-document';
 import { ExportSuccess } from './export-success';
@@ -96,6 +97,14 @@ export function ExportMenu({
 
   const importFile = (file: File | undefined) => {
     if (!file) return;
+    if (isCvImportTooLarge(file)) {
+      toast({
+        variant: 'destructive',
+        title: 'File terlalu besar',
+        description: 'Impor JSON maksimal 2 MB.',
+      });
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {
