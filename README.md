@@ -101,6 +101,10 @@ Contoh konfigurasi klien MCP:
 }
 ```
 
+## Antrean lamaran pemilik
+
+Halaman `/lamaran` khusus pemilik: antrean kandidat hasil scan harian dan tracking lamaran terkirim. Aktif hanya bila `LAMARAN_OWNER_EMAIL` diisi email akun pemilik. Scan harian memasukkan kandidat lewat `POST /api/lamaran` dengan `Authorization: Bearer <LAMARAN_TOKEN>`. Tanpa kedua env itu endpoint menjawab 404. Tombol setujui hanya menandai status siap, agent yang submit ke perusahaan sesudahnya.
+
 ## Deploy (Vercel)
 
 - Root directory: `apps/web`. PDF dan DOCX dibuat di browser, jadi tidak butuh Chromium di server.
