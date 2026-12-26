@@ -16,6 +16,7 @@ Aturan: agent yang mengubah, menambah, atau menghapus layar UI wajib memperbarui
 | `/editor` Editor CV           | Form seksi CV, pratinjau, analisis, skor kecocokan, export                          | `apps/web/app/editor/page.tsx`                |
 | `/dashboard` CV saya          | Daftar CV, panel sinkron                                                            | `apps/web/app/dashboard/page.tsx`             |
 | `/profil` Profil              | Akun, sesi, keluar                                                                  | `apps/web/app/profil/page.tsx`                |
+| `/lamaran` Lamaran saya       | Antrean kandidat scan dan tracking, khusus akun pemilik, noindex                    | `apps/web/app/lamaran/page.tsx`               |
 | `/masuk` Masuk dan daftar     | Form masuk, mode daftar lewat `?mode=daftar`, tidak ada route daftar terpisah       | `apps/web/app/masuk/page.tsx`                 |
 | `/lupa-password`              | Minta tautan atur ulang password                                                    | `apps/web/app/lupa-password/page.tsx`         |
 | `/atur-ulang-password`        | Atur password baru dari tautan email                                                | `apps/web/app/atur-ulang-password/page.tsx`   |
@@ -57,11 +58,12 @@ Aturan: agent yang mengubah, menambah, atau menghapus layar UI wajib memperbarui
 | `/api/credits`, `/api/credits/checkout`, `/api/credits/payments/[id]`, `/api/credits/webhook` | Kredit AI dan pembayaran                                                      | `apps/web/app/api/credits/route.ts` dan folder yang sama |
 | `GET /feed.xml`                                                                               | RSS artikel                                                                   | `apps/web/app/feed.xml/route.ts`                         |
 | `POST /api/mcp`                                                                               | MCP read-only publik: search_jobs, get_job, job_stats, match_cv               | `apps/web/app/api/mcp/route.ts`                          |
+| `GET/POST/PATCH /api/lamaran`                                                                 | Antrean dan tracking pemilik, sesi pemilik atau Bearer LAMARAN_TOKEN          | `apps/web/app/api/lamaran/route.ts`                      |
 
 ## Logika pemilik
 
 - Langganan, frekuensi mingguan atau harian, kata kunci dan kota alert, dan digest idempoten per periode: `apps/web/lib/subscribe.ts`, migrasi `apps/web/lib/sync/migrations/0008_subscriber_frequency_city.sql` (baris lama default mingguan). Status lamaran sinkron: `apps/web/lib/job-tracking.ts`, server `apps/web/lib/job-tracking-server.ts`.
-- Angka pemakaian: `apps/web/lib/stats.ts`.
+- Angka pemakaian: `apps/web/lib/stats.ts`. Antrean lamaran pemilik: `apps/web/lib/lamaran.ts`, UI `apps/web/app/lamaran/lamaran-client.tsx`, migrasi `apps/web/lib/sync/migrations/0009_lamaran_queue.sql`.
 - Auth, email IRIS, skema database: `apps/web/lib/sync/auth.ts`, `apps/web/lib/sync/email.ts`, `apps/web/lib/sync/schema.ts`.
 - CV dan skor kecocokan: folder `apps/web/lib/cv/`.
 - SEO dan domain dari env: `apps/web/lib/seo.ts`.

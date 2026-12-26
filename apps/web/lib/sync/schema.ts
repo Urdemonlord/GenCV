@@ -299,3 +299,32 @@ export const jobApplications = pgTable(
     ),
   ],
 );
+
+/**
+ * Antrean lamaran pemilik, satu baris per URL lowongan. Bukan data pengguna
+ * publik: akses digerbang email pemilik atau token scan di lib/lamaran.ts.
+ * Tabel dibuat juga oleh ensureLamaranTable, pola yang sama dengan
+ * subscribers dan job_applications.
+ */
+export const lamaranQueue = pgTable(
+  'lamaran_queue',
+  {
+    jobUrl: text('job_url').primaryKey(),
+    company: text('company').notNull(),
+    title: text('title').notNull(),
+    location: text('location').notNull().default(''),
+    ats: text('ats').notNull().default(''),
+    score: integer('score').notNull().default(0),
+    reasons: jsonb('reasons').notNull().default([]),
+    domicileNote: text('domicile_note').notNull().default(''),
+    status: text('status').notNull().default('antre'),
+    createdAt: bigint('created_at', { mode: 'number' }).notNull(),
+    updatedAt: bigint('updated_at', { mode: 'number' }).notNull(),
+  },
+  (table) => [
+    check(
+      'lamaran_queue_status',
+      sql`${table.status} in ('antre', 'siap', 'terkirim', 'dibalas', 'interview', 'ditolak', 'dilewati')`,
+    ),
+  ],
+);
