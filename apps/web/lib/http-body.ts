@@ -6,15 +6,20 @@
 export type CappedJson =
   { ok: true; value: unknown } | { ok: false; reason: 'too-large' | 'invalid' };
 
-export async function readJsonCapped(
+export type CappedBody =
+  | { ok: true; body: ArrayBuffer }
+  | { ok: false; reason: 'too-large' | 'invalid' };
+
+/** Read a raw body with a byte cap enforced while streaming. */
+export async function readBodyCapped(
   request: Request,
   maxBytes: number,
-): Promise<CappedJson> {
+): Promise<CappedBody> {
   const declared = Number(request.headers.get('content-length'));
   if (Number.isFinite(declared) && declared > maxBytes) {
     return { ok: false, reason: 'too-large' };
   }
-  if (!request.body) return { ok: false, reason: 'invalid' };
+  if (!request.body) return { ok: true, body: new ArrayBuffer(0) };
 
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -33,11 +38,25 @@ export async function readJsonCapped(
   } catch {
     return { ok: false, reason: 'invalid' };
   }
+  const merged = Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)));
+  return {
+    ok: true,
+    body: merged.buffer.slice(
+      merged.byteOffset,
+      merged.byteOffset + merged.byteLength,
+    ) as ArrayBuffer,
+  };
+}
 
+export async function readJsonCapped(
+  request: Request,
+  maxBytes: number,
+): Promise<CappedJson> {
+  if (!request.body) return { ok: false, reason: 'invalid' };
+  const read = await readBodyCapped(request, maxBytes);
+  if (!read.ok) return read;
   try {
-    const text = new TextDecoder().decode(
-      Buffer.concat(chunks.map((chunk) => Buffer.from(chunk))),
-    );
+    const text = new TextDecoder().decode(read.body);
     return { ok: true, value: JSON.parse(text) as unknown };
   } catch {
     return { ok: false, reason: 'invalid' };

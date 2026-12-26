@@ -1,6 +1,7 @@
 import { toNextJsHandler } from 'better-auth/next-js';
 import { getAuth } from '@/lib/sync/auth';
 import { clientIp } from '@/lib/client-ip';
+import { readBodyCapped } from '@/lib/http-body';
 import { authPathRequiresTurnstile, verifyTurnstile } from '@/lib/turnstile';
 
 /**
@@ -59,7 +60,31 @@ function handlerFor(
     const ip = clientIp(request.headers);
     headers.set('cf-connecting-ip', ip);
     headers.set('x-forwarded-for', ip);
-    return toNextJsHandler(auth)[method](new Request(request, { headers }));
+    // A fresh Request, not a clone of the Next request: cloning it loses
+    // private state and every auth call 500s.
+    // Auth payloads are small. Cap while streaming, before Better Auth.
+    let body: ArrayBuffer | undefined;
+    if (method !== 'GET') {
+      const read = await readBodyCapped(request, 64 * 1024);
+      if (!read.ok)
+        return read.reason === 'too-large'
+          ? Response.json(
+              { message: 'Body terlalu besar', code: 'BODY_TOO_LARGE' },
+              { status: 413 },
+            )
+          : Response.json(
+              { message: 'Body tidak valid', code: 'BODY_INVALID' },
+              { status: 400 },
+            );
+      body = read.body;
+    }
+    return toNextJsHandler(auth)[method](
+      new Request(request.url, {
+        method,
+        headers,
+        body: body && body.byteLength > 0 ? body : undefined,
+      }),
+    );
   };
 }
 
