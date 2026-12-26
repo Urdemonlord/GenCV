@@ -117,10 +117,11 @@ export function parseLamaranInput(value: unknown): LamaranInput | null {
     return null;
   }
   if (url.protocol !== 'https:') return null;
-  const location = raw.location === undefined ? '' : cleanText(raw.location);
-  const ats = raw.ats === undefined ? '' : cleanText(raw.ats, 40);
-  const domicileNote =
-    raw.domicileNote === undefined ? '' : cleanText(raw.domicileNote, 500);
+  const optional = (value: unknown, max: number) =>
+    value === undefined || value === '' ? '' : cleanText(value, max);
+  const location = optional(raw.location, MAX_TEXT);
+  const ats = optional(raw.ats, 40);
+  const domicileNote = optional(raw.domicileNote, 500);
   if (location === null || ats === null || domicileNote === null) return null;
   const score =
     raw.score === undefined

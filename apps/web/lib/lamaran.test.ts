@@ -50,6 +50,12 @@ describe('parseLamaranInput', () => {
     });
   });
 
+  it('field opsional kosong diterima', () => {
+    expect(
+      parseLamaranInput({ ...valid, location: '', ats: '', domicileNote: '' }),
+    ).toMatchObject({ location: '', ats: '', domicileNote: '' });
+  });
+
   it('menolak URL bukan https dan status asing', () => {
     expect(
       parseLamaranInput({ ...valid, jobUrl: 'http://contoh.id/1' }),
