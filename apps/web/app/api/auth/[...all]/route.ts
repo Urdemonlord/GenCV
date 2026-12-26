@@ -52,7 +52,14 @@ function handlerFor(
     }
     const auth = getAuth();
     if (!auth) return unavailable();
-    return toNextJsHandler(auth)[method](request);
+    // Better Auth keys its own rate limit on cf-connecting-ip first.
+    // Hand it the one trustworthy address clientIp computed, so a
+    // direct-to-origin request cannot forge a fresh bucket there.
+    const headers = new Headers(request.headers);
+    const ip = clientIp(request.headers);
+    headers.set('cf-connecting-ip', ip);
+    headers.set('x-forwarded-for', ip);
+    return toNextJsHandler(auth)[method](new Request(request, { headers }));
   };
 }
 

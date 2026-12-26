@@ -422,14 +422,17 @@ describe('digest gate', () => {
 describe('clientIp', () => {
   it('accepts only syntactically valid IPs from the header chain', () => {
     const h = (init: Record<string, string>) => new Headers(init);
-    expect(clientIp(h({ 'cf-connecting-ip': '203.0.113.7' }))).toBe(
-      '203.0.113.7',
-    );
+    expect(
+      clientIp(
+        h({ 'x-real-ip': '104.16.5.5', 'cf-connecting-ip': '203.0.113.7' }),
+      ),
+    ).toBe('203.0.113.7');
     expect(
       clientIp(
         h({
+          'x-real-ip': '104.16.5.5',
           'cf-connecting-ip': 'bukan-ip',
-          'x-forwarded-for': '198.51.100.2, 10.0.0.1',
+          'x-forwarded-for': '198.51.100.2, 104.16.5.5',
         }),
       ),
     ).toBe('198.51.100.2');
