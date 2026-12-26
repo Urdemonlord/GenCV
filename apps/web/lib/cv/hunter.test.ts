@@ -25,12 +25,25 @@ describe('parseHunterJobs', () => {
       job(),
       job({ title: '' }),
       job({ job_url: '' }),
+      job({ job_url: 'javascript:alert(1)' }),
+      job({ job_url: 'data:text/html,halo' }),
       'not-an-object',
     ]);
     expect(jobs).toHaveLength(1);
-    expect(skipped).toBe(3);
+    expect(skipped).toBe(5);
     expect(jobs[0].title).toBe('Golang Developer');
     expect(jobs[0].datePosted).toBe('2026-11-02');
+  });
+
+  it('menerima skema huruf besar dan menolak URL tanpa host', () => {
+    const { jobs, skipped } = parseHunterJobs([
+      job({ job_url: 'HTTPS://example.com/jobs/2' }),
+      job({ job_url: 'https://' }),
+      job({ job_url: 'https://:443/x' }),
+    ]);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0].jobUrl).toBe('HTTPS://example.com/jobs/2');
+    expect(skipped).toBe(2);
   });
 
   it('de-duplicates by job URL, keeping the first listing', () => {

@@ -1,11 +1,25 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Download, FileJson, FileText, Loader2, Share2, Upload } from 'lucide-react';
+import {
+  ChevronDown,
+  Download,
+  FileJson,
+  FileText,
+  Loader2,
+  Share2,
+  Upload,
+} from 'lucide-react';
 import { Button } from '@/components/ds';
 import { useToast } from '@/hooks/use-toast';
-import { downloadCvDocx, downloadCvJson, downloadCvPdf, shareCvPdf } from '@/lib/cv/download';
+import {
+  downloadCvDocx,
+  downloadCvJson,
+  downloadCvPdf,
+  shareCvPdf,
+} from '@/lib/cv/download';
 import { isCvLike, normalizeCV } from '@/lib/cv/normalize';
+import { isCvImportTooLarge } from '@/lib/cv/import-file';
 import type { CV } from '@/lib/cv/model';
 import type { CvUpdate } from '@/lib/cv/use-cv-document';
 import { ExportSuccess } from './export-success';
@@ -17,7 +31,12 @@ interface ExportMenuProps {
   onOpenJobMatch: () => void;
 }
 
-export function ExportMenu({ cv, update, docId, onOpenJobMatch }: ExportMenuProps) {
+export function ExportMenu({
+  cv,
+  update,
+  docId,
+  onOpenJobMatch,
+}: ExportMenuProps) {
   const [open, setOpen] = useState(false);
   const [exported, setExported] = useState<'PDF' | 'DOCX' | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -29,14 +48,24 @@ export function ExportMenu({ cv, update, docId, onOpenJobMatch }: ExportMenuProp
 
   useEffect(() => {
     // Sharing files is mostly a mobile capability; only offer it where it works.
-    setCanShare(typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' &&
-      navigator.canShare({ files: [new File([''], 'cv.pdf', { type: 'application/pdf' })] }));
+    setCanShare(
+      typeof navigator !== 'undefined' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({
+          files: [new File([''], 'cv.pdf', { type: 'application/pdf' })],
+        }),
+    );
   }, []);
 
   useEffect(() => {
     if (!open) return;
     const close = (event: MouseEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent ? event.key === 'Escape' : !rootRef.current?.contains(event.target as Node)) setOpen(false);
+      if (
+        event instanceof KeyboardEvent
+          ? event.key === 'Escape'
+          : !rootRef.current?.contains(event.target as Node)
+      )
+        setOpen(false);
     };
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', close);
@@ -52,10 +81,15 @@ export function ExportMenu({ cv, update, docId, onOpenJobMatch }: ExportMenuProp
     setBusy(key);
     try {
       await action();
-      if (key === 'pdf' || key === 'docx') setExported(key === 'pdf' ? 'PDF' : 'DOCX');
+      if (key === 'pdf' || key === 'docx')
+        setExported(key === 'pdf' ? 'PDF' : 'DOCX');
     } catch (error) {
       if ((error as Error)?.name === 'AbortError') return; // user closed the share sheet
-      toast({ variant: 'destructive', title: 'Gagal mengekspor', description: error instanceof Error ? error.message : undefined });
+      toast({
+        variant: 'destructive',
+        title: 'Gagal mengekspor',
+        description: error instanceof Error ? error.message : undefined,
+      });
     } finally {
       setBusy(null);
     }
@@ -63,6 +97,14 @@ export function ExportMenu({ cv, update, docId, onOpenJobMatch }: ExportMenuProp
 
   const importFile = (file: File | undefined) => {
     if (!file) return;
+    if (isCvImportTooLarge(file)) {
+      toast({
+        variant: 'destructive',
+        title: 'File terlalu besar',
+        description: 'Impor JSON maksimal 2 MB.',
+      });
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       try {
@@ -71,18 +113,34 @@ export function ExportMenu({ cv, update, docId, onOpenJobMatch }: ExportMenuProp
         update(normalizeCV(parsed));
         toast({ title: 'CV berhasil diimpor' });
       } catch {
-        toast({ variant: 'destructive', title: 'File tidak valid', description: 'Pilih file JSON hasil ekspor Ayo Kerja.' });
+        toast({
+          variant: 'destructive',
+          title: 'File tidak valid',
+          description: 'Pilih file JSON hasil ekspor Ayo Kerja.',
+        });
       }
     };
     reader.readAsText(file);
   };
 
-  const item = 'flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-accent [&_svg]:size-4 [&_svg]:text-muted-foreground';
+  const item =
+    'flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-accent [&_svg]:size-4 [&_svg]:text-muted-foreground';
 
   return (
     <div ref={rootRef} className="relative flex">
-      <Button variant="primary" size="sm" className="rounded-r-none" disabled={busy !== null} aria-label="Export PDF" onClick={() => run('pdf', () => downloadCvPdf(cv, template))}>
-        {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Download aria-hidden="true" />}
+      <Button
+        variant="primary"
+        size="sm"
+        className="rounded-r-none"
+        disabled={busy !== null}
+        aria-label="Export PDF"
+        onClick={() => run('pdf', () => downloadCvPdf(cv, template))}
+      >
+        {busy ? (
+          <Loader2 className="animate-spin" aria-hidden="true" />
+        ) : (
+          <Download aria-hidden="true" />
+        )}
         <span className="hidden sm:inline">Export PDF</span>
       </Button>
       <Button
@@ -97,17 +155,32 @@ export function ExportMenu({ cv, update, docId, onOpenJobMatch }: ExportMenuProp
         <ChevronDown aria-hidden="true" />
       </Button>
       {open && (
-        <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-border bg-popover p-1 shadow-xl">
-          <button role="menuitem" className={item} onClick={() => run('docx', () => downloadCvDocx(cv, template))}>
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-50 mt-2 w-56 rounded-xl border border-border bg-popover p-1 shadow-xl"
+        >
+          <button
+            role="menuitem"
+            className={item}
+            onClick={() => run('docx', () => downloadCvDocx(cv, template))}
+          >
             <FileText /> Word (DOCX)
           </button>
           {canShare && (
-            <button role="menuitem" className={item} onClick={() => run('share', () => shareCvPdf(cv, template))}>
+            <button
+              role="menuitem"
+              className={item}
+              onClick={() => run('share', () => shareCvPdf(cv, template))}
+            >
               <Share2 /> Bagikan PDF
             </button>
           )}
           <div className="my-1 border-t border-border" />
-          <button role="menuitem" className={item} onClick={() => run('json', () => downloadCvJson(cv))}>
+          <button
+            role="menuitem"
+            className={item}
+            onClick={() => run('json', () => downloadCvJson(cv))}
+          >
             <FileJson /> Backup data (JSON)
           </button>
           <button
@@ -123,7 +196,13 @@ export function ExportMenu({ cv, update, docId, onOpenJobMatch }: ExportMenuProp
         </div>
       )}
       {exported && (
-        <ExportSuccess cv={cv} docId={docId} format={exported} onOpenJobMatch={onOpenJobMatch} onClose={() => setExported(null)} />
+        <ExportSuccess
+          cv={cv}
+          docId={docId}
+          format={exported}
+          onOpenJobMatch={onOpenJobMatch}
+          onClose={() => setExported(null)}
+        />
       )}
       <input
         ref={fileRef}

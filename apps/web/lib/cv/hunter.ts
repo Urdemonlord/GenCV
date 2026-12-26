@@ -96,7 +96,15 @@ const asCheckedDate = (value: unknown): string =>
  */
 const asHttpUrl = (value: unknown): string => {
   const url = asText(value);
-  return url.startsWith('https://') || url.startsWith('http://') ? url : '';
+  try {
+    const parsed = new URL(url);
+    return (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
+      parsed.hostname
+      ? url
+      : '';
+  } catch {
+    return '';
+  }
 };
 
 const SALARY_PERIOD: Record<string, JobSalary['interval']> = {
@@ -234,7 +242,7 @@ export function parseHunterJobs(parsed: unknown): HunterParseResult {
     const record = entry as Record<string, unknown>;
     const title = asText(record.title);
     const company = asText(record.company);
-    const jobUrl = asText(record.job_url ?? record.jobUrl);
+    const jobUrl = asHttpUrl(record.job_url ?? record.jobUrl);
     if (!title || !company || !jobUrl) {
       skipped += 1;
       continue;
