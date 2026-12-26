@@ -31,6 +31,8 @@ const MAX_LIMIT = 50;
 const DEFAULT_LIMIT = 10;
 const MAX_CV_CHARS = 50_000;
 const SEARCH_DESCRIPTION_CHARS = 300;
+const MAX_QUERY_CHARS = 100;
+const MAX_CITY_CHARS = 100;
 
 type JsonRpcId = string | number | null;
 
@@ -67,6 +69,7 @@ const TOOLS = [
       properties: {
         query: {
           type: 'string',
+          maxLength: MAX_QUERY_CHARS,
           description: 'Kata kunci, misal "react" atau "admin".',
         },
         work_mode: {
@@ -76,6 +79,7 @@ const TOOLS = [
         },
         city: {
           type: 'string',
+          maxLength: MAX_CITY_CHARS,
           description: 'Kota atau lokasi, misal "Semarang".',
         },
         min_salary_idr_monthly: {
@@ -184,14 +188,48 @@ function findJob(
   jobs: HunterJob[],
   args: Record<string, unknown>,
 ): HunterJob | null {
-  const url = typeof args.job_url === 'string' ? args.job_url.trim() : '';
-  const id = typeof args.id === 'string' ? args.id.trim() : '';
+  const hasUrl = args.job_url !== undefined;
+  const hasId = args.id !== undefined;
+  if (hasUrl === hasId)
+    throw new InvalidParams('Kirim tepat satu dari job_url atau id');
+  const url = hasUrl ? stringArg(args, 'job_url')?.trim() : '';
+  const id = hasId ? stringArg(args, 'id')?.trim() : '';
+  if (hasUrl && !url) throw new InvalidParams('job_url tidak boleh kosong');
+  if (hasId && !id) throw new InvalidParams('id tidak boleh kosong');
   if (url) return jobs.find((job) => job.jobUrl === url) ?? null;
-  if (id) return jobs.find((job) => jobSlug(job) === id) ?? null;
-  return null;
+  return jobs.find((job) => jobSlug(job) === id) ?? null;
 }
 
 class InvalidParams extends Error {}
+
+/**
+ * Origin browser hanya diterima dari host yang sama lewat https.
+ * Localhost http tetap boleh buat pengembangan lokal.
+ */
+export function isOriginAllowed(origin: string, requestUrl: string): boolean {
+  try {
+    const from = new URL(origin);
+    const to = new URL(requestUrl);
+    if (from.host !== to.host) return false;
+    if (from.protocol === 'https:') return true;
+    return (
+      from.protocol === 'http:' &&
+      (from.hostname === 'localhost' || from.hostname === '127.0.0.1')
+    );
+  } catch {
+    return false;
+  }
+}
+
+function rejectUnknownArgs(
+  args: Record<string, unknown>,
+  allowed: string[],
+): void {
+  for (const key of Object.keys(args)) {
+    if (!allowed.includes(key))
+      throw new InvalidParams(`Argumen tidak dikenal: ${key}`);
+  }
+}
 
 function stringArg(
   args: Record<string, unknown>,
@@ -214,12 +252,46 @@ function boolArg(
   return value;
 }
 
+// Teks pencarian lowercase dihitung sekali per array feed dari cache,
+// bukan diulang untuk semua lowongan pada tiap request.
+const searchIndex = new WeakMap<
+  HunterJob[],
+  { text: string; location: string }[]
+>();
+
+function indexFor(jobs: HunterJob[]) {
+  let index = searchIndex.get(jobs);
+  if (!index) {
+    index = jobs.map((job) => ({
+      text: `${job.title} ${job.company} ${job.location} ${job.description}`.toLowerCase(),
+      location: job.location.toLowerCase(),
+    }));
+    searchIndex.set(jobs, index);
+  }
+  return index;
+}
+
 function searchJobs(jobs: HunterJob[], args: Record<string, unknown>) {
-  const query = (stringArg(args, 'query') ?? '').trim().toLowerCase();
+  rejectUnknownArgs(args, [
+    'query',
+    'work_mode',
+    'city',
+    'min_salary_idr_monthly',
+    'no_experience',
+    'no_degree',
+    'limit',
+  ]);
+  const rawQuery = stringArg(args, 'query') ?? '';
+  if (rawQuery.length > MAX_QUERY_CHARS)
+    throw new InvalidParams(`query maksimal ${MAX_QUERY_CHARS} karakter`);
+  const query = rawQuery.trim().toLowerCase();
   const workMode = stringArg(args, 'work_mode') ?? 'all';
   if (!['all', 'remote', 'onsite'].includes(workMode))
     throw new InvalidParams('work_mode harus all, remote, atau onsite');
-  const city = (stringArg(args, 'city') ?? '').trim().toLowerCase();
+  const rawCity = stringArg(args, 'city') ?? '';
+  if (rawCity.length > MAX_CITY_CHARS)
+    throw new InvalidParams(`city maksimal ${MAX_CITY_CHARS} karakter`);
+  const city = rawCity.trim().toLowerCase();
   const minSalary = args.min_salary_idr_monthly;
   if (
     minSalary !== undefined &&
@@ -236,27 +308,16 @@ function searchJobs(jobs: HunterJob[], args: Record<string, unknown>) {
     (typeof rawLimit !== 'number' || !Number.isInteger(rawLimit))
   )
     throw new InvalidParams('limit harus bilangan bulat');
-  const limit = Math.min(MAX_LIMIT, Math.max(1, rawLimit ?? DEFAULT_LIMIT));
+  if (rawLimit !== undefined && (rawLimit < 1 || rawLimit > MAX_LIMIT))
+    throw new InvalidParams(`limit harus 1 sampai ${MAX_LIMIT}`);
+  const limit = rawLimit ?? DEFAULT_LIMIT;
 
-  const matched = jobs.filter((job) => {
+  const index = indexFor(jobs);
+  const matched = jobs.filter((job, i) => {
     if (workMode === 'remote' && !isRemoteJob(job)) return false;
     if (workMode === 'onsite' && isRemoteJob(job)) return false;
-    if (city && !job.location.toLowerCase().includes(city)) return false;
-    if (
-      query &&
-      !(
-        job.title +
-        ' ' +
-        job.company +
-        ' ' +
-        job.location +
-        ' ' +
-        job.description
-      )
-        .toLowerCase()
-        .includes(query)
-    )
-      return false;
+    if (city && !index[i].location.includes(city)) return false;
+    if (query && !index[i].text.includes(query)) return false;
     if (minSalary !== undefined && !salaryAtLeastIdr(job, minSalary))
       return false;
     if (noExperience && !noExperienceText(job)) return false;
@@ -280,6 +341,7 @@ function callTool(
     case 'search_jobs':
       return searchJobs(jobs, args);
     case 'get_job': {
+      rejectUnknownArgs(args, ['job_url', 'id']);
       const job = findJob(jobs, args);
       if (!job)
         throw new InvalidParams(
@@ -288,6 +350,7 @@ function callTool(
       return jobView(job, true);
     }
     case 'job_stats': {
+      rejectUnknownArgs(args, []);
       const stats = countFeedStats(jobs);
       return {
         total: stats.total,
@@ -300,6 +363,7 @@ function callTool(
       };
     }
     case 'match_cv': {
+      rejectUnknownArgs(args, ['cv_text', 'job_url', 'id']);
       const cvText = stringArg(args, 'cv_text');
       if (!cvText || !cvText.trim())
         throw new InvalidParams('cv_text wajib diisi');

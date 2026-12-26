@@ -1,8 +1,9 @@
 import { readJsonCapped } from '@/lib/http-body';
 import { fetchHunterFeed } from '@/lib/cv/hunter-feed';
+import type { HunterJob } from '@/lib/cv/hunter';
 import { clientIp } from '@/lib/client-ip';
 import { rateLimit } from '@/lib/rate-limit';
-import { handleMcpMessage } from './mcp';
+import { handleMcpMessage, isOriginAllowed } from './mcp';
 
 /**
  * Endpoint MCP Ayo Kerja di /api/mcp, streamable HTTP tanpa sesi.
@@ -26,14 +27,8 @@ const rpcError = (code: number, message: string, status: number) =>
 export async function POST(request: Request) {
   // Tolak Origin lintas situs, perlindungan DNS rebinding untuk klien browser.
   const origin = request.headers.get('origin');
-  if (origin) {
-    try {
-      if (new URL(origin).host !== new URL(request.url).host)
-        return rpcError(-32000, 'Origin tidak diizinkan', 403);
-    } catch {
-      return rpcError(-32000, 'Origin tidak diizinkan', 403);
-    }
-  }
+  if (origin && !isOriginAllowed(origin, request.url))
+    return rpcError(-32000, 'Origin tidak diizinkan', 403);
 
   const limit = await rateLimit(`mcp:${clientIp(request.headers)}`, 60, 60_000);
   if (!limit.ok)
@@ -51,12 +46,22 @@ export async function POST(request: Request) {
       parsed.reason === 'too-large' ? 413 : 400,
     );
 
-  const feed = await fetchHunterFeed();
-  if (!feed)
-    return rpcError(-32000, 'Feed lowongan sedang tidak terjangkau', 503);
+  // Feed hanya diambil untuk tools/call. initialize, ping, tools/list,
+  // dan notifikasi tidak menunggu feed.
+  const method =
+    parsed.value && typeof parsed.value === 'object'
+      ? (parsed.value as { method?: unknown }).method
+      : undefined;
+  let jobs: HunterJob[] = [];
+  if (method === 'tools/call') {
+    const feed = await fetchHunterFeed();
+    if (!feed)
+      return rpcError(-32000, 'Feed lowongan sedang tidak terjangkau', 503);
+    jobs = feed.jobs;
+  }
 
   try {
-    const response = handleMcpMessage(parsed.value, feed.jobs);
+    const response = handleMcpMessage(parsed.value, jobs);
     if (!response) return new Response(null, { status: 202 });
     return json(response);
   } catch (error) {

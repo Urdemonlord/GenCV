@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HunterJob } from '@/lib/cv/hunter';
-import { handleMcpMessage } from './mcp';
+import { handleMcpMessage, isOriginAllowed } from './mcp';
 
 const job = (over: Partial<HunterJob>): HunterJob => ({
   site: 'linkedin',
@@ -176,6 +176,19 @@ describe('MCP Ayo Kerja', () => {
       ['search_jobs', { work_mode: 'hybrid' }],
       ['search_jobs', { limit: 'banyak' }],
       ['search_jobs', { min_salary_idr_monthly: -1 }],
+      ['search_jobs', { query: 'x'.repeat(101) }],
+      ['search_jobs', { city: 'x'.repeat(101) }],
+      ['search_jobs', { limit: 0 }],
+      ['search_jobs', { limit: -1 }],
+      ['search_jobs', { limit: 999 }],
+      ['search_jobs', { asing: true }],
+      ['job_stats', { asing: true }],
+      ['get_job', {}],
+      [
+        'get_job',
+        { id: 'linkedin-1234567890', job_url: 'https://x.example/1' },
+      ],
+      ['match_cv', { cv_text: 'React' }],
       ['get_job', { id: 'tidak-ada' }],
       ['match_cv', { cv_text: '', id: 'linkedin-1234567890' }],
       ['match_cv', { cv_text: 'x'.repeat(50_001), id: 'linkedin-1234567890' }],
@@ -191,6 +204,28 @@ describe('MCP Ayo Kerja', () => {
       )?.error?.code,
     ).toBe(-32601);
     expect(handleMcpMessage('bukan objek', jobs)?.error?.code).toBe(-32600);
+    // Origin: https host sama boleh, http host sama dan host lain ditolak.
+    expect(
+      isOriginAllowed(
+        'https://ayokerja.meowlabs.id',
+        'https://ayokerja.meowlabs.id/api/mcp',
+      ),
+    ).toBe(true);
+    expect(
+      isOriginAllowed(
+        'http://ayokerja.meowlabs.id',
+        'https://ayokerja.meowlabs.id/api/mcp',
+      ),
+    ).toBe(false);
+    expect(
+      isOriginAllowed(
+        'https://jahat.example',
+        'https://ayokerja.meowlabs.id/api/mcp',
+      ),
+    ).toBe(false);
+    expect(
+      isOriginAllowed('http://localhost:3000', 'http://localhost:3000/api/mcp'),
+    ).toBe(true);
     expect(
       handleMcpMessage([{ jsonrpc: '2.0', id: 1, method: 'ping' }], jobs)?.error
         ?.code,
