@@ -10,8 +10,15 @@
  * server secret stays set: that mismatch locked password reset and sign-up
  * behind a generic error on 29 Dec 2026. The env var still wins when set, so
  * rotating the widget needs no code change.
+ *
+ * The fallback value is the NEXT_PUBLIC_TURNSTILE_SITE_KEY from the production
+ * service env, read 29 Dec 2026. The first fallback shipped that day was a
+ * substring grepped out of a wasm chunk, not a site key at all: the widget
+ * errored on render, no token was born, and every protected form failed
+ * verification. A real Turnstile site key starts with 0x4AAAA; the unit test
+ * pins that shape so a grepped substring cannot pass again.
  */
-export const TURNSTILE_SITE_KEY_FALLBACK = '0x4AaKPxtp3CxdWqCsLrB1s';
+export const TURNSTILE_SITE_KEY_FALLBACK = '0x4AAAAAAHBrVSF2WqRH_bOE';
 
 export function resolveTurnstileSiteKey(envKey: string | undefined): string {
   return envKey?.trim() ? envKey.trim() : TURNSTILE_SITE_KEY_FALLBACK;
@@ -71,7 +78,12 @@ export async function getTurnstileToken(): Promise<string | null> {
   if (!SITE_KEY) return null;
   const turnstile = await loadScript();
   const container = document.createElement('div');
-  container.hidden = true;
+  // Never hidden: with appearance interaction-only the widget stays invisible
+  // until Cloudflare wants a human check, and then the user must be able to
+  // see and solve it. A hidden container made that check unsolvable and the
+  // form just reported a verification failure.
+  container.style.cssText =
+    'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;';
   document.body.appendChild(container);
   try {
     return await new Promise<string>((resolve, reject) => {
@@ -80,7 +92,8 @@ export async function getTurnstileToken(): Promise<string | null> {
         execution: 'execute',
         appearance: 'interaction-only',
         callback: resolve,
-        'error-callback': () => reject(new TurnstileError('Turnstile failed')),
+        'error-callback': (code?: string) =>
+          reject(new TurnstileError(`Turnstile failed: ${code ?? 'unknown'}`)),
         'timeout-callback': () =>
           reject(new TurnstileError('Turnstile timed out')),
       });
