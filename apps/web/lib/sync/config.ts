@@ -4,6 +4,8 @@
  * first and returns 503 instead of crashing, the same pattern as `isAiConfigured()` for AI.
  */
 
+import { resolveAppUrl } from '../app-url';
+
 /** Postgres connection string. Any Postgres works; the app only needs one reachable from Vercel. */
 export const DATABASE_URL_ENV = 'DATABASE_URL';
 
@@ -29,9 +31,17 @@ export function isSyncConfigured(): boolean {
   return Boolean(databaseUrl && secret && secret.length >= MIN_AUTH_SECRET_LENGTH);
 }
 
-/** Origin for Better Auth. Falls back to the app URL, then to local dev. */
+/** Origin for Better Auth. Falls back to the app URL, then to the production origin. */
 export function authBaseUrl(): string | undefined {
-  return process.env[AUTH_URL_ENV]?.trim() || process.env.NEXT_PUBLIC_APP_URL?.trim() || undefined;
+  const explicit =
+    process.env[AUTH_URL_ENV]?.trim() ||
+    process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (explicit) return explicit.replace(/\/$/, '');
+  // Local dev without an explicit origin keeps Better Auth's own inference
+  // (whatever port the dev server picked). Everywhere else a missing env
+  // must not become a localhost auth base behind the production proxy.
+  if (process.env.NODE_ENV === 'development') return undefined;
+  return resolveAppUrl(undefined);
 }
 
 /**

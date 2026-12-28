@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   authErrorMessage,
+  NETWORK_FAILURE_MESSAGE,
   resetPasswordErrorMessage,
   resetRequestErrorMessage,
+  submitFailureMessage,
   syncStatusLabel,
+  TURNSTILE_FAILURE_MESSAGE,
   type AuthMode,
 } from './messages';
 
@@ -166,5 +169,23 @@ describe('resetRequestErrorMessage', () => {
     expect(resetRequestErrorMessage({ message: 'boom' })).toBe(
       'Terjadi kesalahan. Coba lagi.',
     );
+  });
+});
+
+describe('submitFailureMessage', () => {
+  it('names a Turnstile failure as a security-check failure, not network', () => {
+    // getTurnstileToken throwing used to land in the generic catch and tell
+    // the user to check their connection when the captcha never loaded.
+    const error = new Error('Turnstile unavailable');
+    error.name = 'TurnstileError';
+    expect(submitFailureMessage(error)).toBe(TURNSTILE_FAILURE_MESSAGE);
+    expect(submitFailureMessage(error)).not.toContain('menghubungi server');
+  });
+
+  it('keeps the network wording for everything else thrown', () => {
+    expect(submitFailureMessage(new TypeError('Failed to fetch'))).toBe(
+      NETWORK_FAILURE_MESSAGE,
+    );
+    expect(submitFailureMessage(undefined)).toBe(NETWORK_FAILURE_MESSAGE);
   });
 });

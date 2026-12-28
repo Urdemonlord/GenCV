@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
+import { resolveAppUrl } from './app-url';
 
-/** Canonical origin: explicit setting, else the Vercel production domain, else local dev. */
-export const SITE_URL = (
-  process.env.NEXT_PUBLIC_APP_URL?.trim() ||
-  (process.env.VERCEL_PROJECT_PRODUCTION_URL
-    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-    : '') ||
-  'http://localhost:3000'
-).replace(/\/$/, '');
+/**
+ * Canonical origin: explicit setting, else the Vercel production domain,
+ * else the production origin. Localhost only in local development, so a
+ * build that forgets NEXT_PUBLIC_APP_URL never ships localhost canonicals.
+ */
+export const SITE_URL = resolveAppUrl(
+  process.env.NEXT_PUBLIC_APP_URL,
+  process.env.VERCEL_PROJECT_PRODUCTION_URL,
+);
 
 export const CONTACT_EMAIL = 'admin@meowlabs.id';
 export const OPERATOR = 'Meowlabs';

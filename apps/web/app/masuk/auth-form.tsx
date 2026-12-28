@@ -6,7 +6,11 @@ import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { Button, Field, Input } from '@/components/ds';
 import { authClient } from '@/lib/sync/auth-client';
 import { runSyncRound } from '@/lib/sync/client';
-import { authErrorMessage, type AuthMode } from '@/lib/sync/messages';
+import {
+  authErrorMessage,
+  submitFailureMessage,
+  type AuthMode,
+} from '@/lib/sync/messages';
 import { getTurnstileToken } from '@/lib/turnstile-client';
 import {
   authErrorField,
@@ -116,10 +120,10 @@ export function AuthForm({
       // A full navigation, not `router.push`: the session arrives in a Set-Cookie header, and
       // the server components on the dashboard render from that cookie.
       window.location.assign(safeCallbackURL(callbackURL));
-    } catch {
-      setError(
-        'Tidak bisa menghubungi server. Periksa koneksi lalu coba lagi.',
-      );
+    } catch (error) {
+      // Turnstile yang gagal dimuat bukan kegagalan jaringan: pesannya
+      // dibedakan supaya user tahu harus muat ulang, bukan cek koneksi.
+      setError(submitFailureMessage(error));
     } finally {
       setBusy(false);
     }
@@ -193,12 +197,17 @@ export function AuthForm({
                 autoComplete="email"
                 placeholder="nama@contoh.com"
                 disabled={busy}
-                onBlur={(event) =>
+                onBlur={(event) => {
+                  // Tangkap nilai sinkron: React men-null-kan
+                  // event.currentTarget sesudah handler selesai, sedangkan
+                  // updater setState jalan belakangan. Membaca event di
+                  // dalam updater melempar TypeError dan form crash.
+                  const value = event.currentTarget.value;
                   setFieldErrors((prev) => ({
                     ...prev,
-                    email: validateEmail(event.currentTarget.value),
-                  }))
-                }
+                    email: validateEmail(value),
+                  }));
+                }}
                 onChange={() =>
                   setFieldErrors((prev) => ({ ...prev, email: undefined }))
                 }
@@ -223,12 +232,15 @@ export function AuthForm({
                   autoComplete={isSignUp ? 'new-password' : 'current-password'}
                   disabled={busy}
                   className="pr-12"
-                  onBlur={(event) =>
+                  onBlur={(event) => {
+                    // Sama seperti email: nilai ditangkap sinkron sebelum
+                    // setState, event tidak dibaca di dalam updater.
+                    const value = event.currentTarget.value;
                     setFieldErrors((prev) => ({
                       ...prev,
-                      password: cekKataSandi(event.currentTarget.value, mode),
-                    }))
-                  }
+                      password: cekKataSandi(value, mode),
+                    }));
+                  }}
                   onChange={() =>
                     setFieldErrors((prev) => ({
                       ...prev,

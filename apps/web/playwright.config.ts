@@ -18,5 +18,16 @@ export default defineConfig({
     port: PORT,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,
+    // Dummy values so the auth forms render instead of the "belum tersedia"
+    // card: /masuk and /lupa-password gate on sync+email being configured.
+    // Nothing here is reachable or real; the auth specs never submit past
+    // the Turnstile step, so no database or mail call is made.
+    env: {
+      DATABASE_URL: 'postgres://e2e:e2e@localhost:5432/e2e',
+      BETTER_AUTH_SECRET: 'e2e-only-secret-at-least-32-characters',
+      BETTER_AUTH_URL: `http://localhost:${PORT}`,
+      IRIS_EMAIL_API_URL: 'http://localhost:9',
+      IRIS_EMAIL_API_KEY: 'e2e-only',
+    },
   },
 });

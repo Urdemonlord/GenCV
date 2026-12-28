@@ -49,8 +49,11 @@ export function ProjectsSection({ cv, update }: SectionProps) {
                 value={techDrafts[project.id] ?? project.technologies.join(', ')}
                 placeholder="Python, scikit-learn"
                 onChange={(e) => {
-                  setTechDrafts((d) => ({ ...d, [project.id]: e.target.value }));
-                  patch(project.id, { technologies: parseList(e.target.value) });
+                  // Nilai ditangkap sinkron: event tidak boleh dibaca di
+                  // dalam updater setState yang jalan belakangan.
+                  const value = e.target.value;
+                  setTechDrafts((d) => ({ ...d, [project.id]: value }));
+                  patch(project.id, { technologies: parseList(value) });
                 }}
                 onBlur={() => setTechDrafts(({ [project.id]: _done, ...rest }) => rest)}
               />
