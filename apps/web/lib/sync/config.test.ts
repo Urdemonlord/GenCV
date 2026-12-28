@@ -10,7 +10,14 @@ import { authBaseUrl, isSyncConfigured, trustedOrigins } from './config';
  * where it is meant to run. The originals are restored afterwards so this file cannot change
  * what a later test sees.
  */
-const ENV_KEYS = ['BETTER_AUTH_URL', 'NEXT_PUBLIC_APP_URL', 'VERCEL_URL', 'DATABASE_URL', 'BETTER_AUTH_SECRET', 'NODE_ENV'];
+const ENV_KEYS = [
+  'BETTER_AUTH_URL',
+  'NEXT_PUBLIC_APP_URL',
+  'VERCEL_URL',
+  'DATABASE_URL',
+  'BETTER_AUTH_SECRET',
+  'NODE_ENV',
+];
 
 let saved: Record<string, string | undefined> = {};
 
@@ -78,7 +85,9 @@ describe('trustedOrigins', () => {
     // Documented behaviour is a bare hostname, but a value that already carries a scheme should
     // not silently become `https://https://…` — an origin that can never match anything.
     process.env.VERCEL_URL = 'https://gen-cv-web-abc123.vercel.app';
-    expect(trustedOrigins()).not.toContain('https://https://gen-cv-web-abc123.vercel.app');
+    expect(trustedOrigins()).not.toContain(
+      'https://https://gen-cv-web-abc123.vercel.app',
+    );
   });
 });
 

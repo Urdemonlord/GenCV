@@ -28,7 +28,9 @@ export const AUTH_URL_ENV = 'BETTER_AUTH_URL';
 export function isSyncConfigured(): boolean {
   const databaseUrl = process.env[DATABASE_URL_ENV]?.trim();
   const secret = process.env[AUTH_SECRET_ENV]?.trim();
-  return Boolean(databaseUrl && secret && secret.length >= MIN_AUTH_SECRET_LENGTH);
+  return Boolean(
+    databaseUrl && secret && secret.length >= MIN_AUTH_SECRET_LENGTH,
+  );
 }
 
 /** Origin for Better Auth. Falls back to the app URL, then to the production origin. */
@@ -64,7 +66,10 @@ export function trustedOrigins(): string[] {
   const vercelUrl = process.env.VERCEL_URL?.trim();
   // `VERCEL_URL` is documented as a bare hostname, but a value that already carries a scheme
   // would otherwise become `https://https://…` — an origin that can never match anything.
-  if (vercelUrl) origins.push(/^https?:\/\//.test(vercelUrl) ? vercelUrl : `https://${vercelUrl}`);
+  if (vercelUrl)
+    origins.push(
+      /^https?:\/\//.test(vercelUrl) ? vercelUrl : `https://${vercelUrl}`,
+    );
 
   return origins;
 }
