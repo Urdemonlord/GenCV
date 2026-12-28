@@ -8,6 +8,7 @@ import { authClient } from '@/lib/sync/auth-client';
 import {
   RESET_REQUEST_SENT_MESSAGE,
   resetRequestErrorMessage,
+  submitFailureMessage,
 } from '@/lib/sync/messages';
 import { getTurnstileToken } from '@/lib/turnstile-client';
 
@@ -46,10 +47,10 @@ export function LupaPasswordForm() {
         return;
       }
       setSent(true);
-    } catch {
-      setError(
-        'Tidak bisa menghubungi server. Periksa koneksi lalu coba lagi.',
-      );
+    } catch (error) {
+      // Turnstile yang gagal dimuat bukan kegagalan jaringan: pesannya
+      // dibedakan supaya user tahu harus muat ulang, bukan cek koneksi.
+      setError(submitFailureMessage(error));
     } finally {
       setBusy(false);
     }

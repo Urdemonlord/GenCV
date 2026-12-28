@@ -17,6 +17,18 @@ export function resolveTurnstileSiteKey(envKey: string | undefined): string {
   return envKey?.trim() ? envKey.trim() : TURNSTILE_SITE_KEY_FALLBACK;
 }
 
+/**
+ * Kegagalan verifikasi keamanan di sisi klien: script tidak termuat, widget
+ * error, atau timeout. Dibedakan dari kegagalan jaringan supaya form bisa
+ * menyebut sebab yang benar, bukan "tidak bisa menghubungi server".
+ */
+export class TurnstileError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'TurnstileError';
+  }
+}
+
 interface TurnstileApi {
   render(container: HTMLElement, options: Record<string, unknown>): string;
   execute(widgetId: string): void;
@@ -45,10 +57,10 @@ function loadScript(): Promise<TurnstileApi> {
     script.onload = () =>
       window.turnstile
         ? resolve(window.turnstile)
-        : reject(new Error('Turnstile unavailable'));
+        : reject(new TurnstileError('Turnstile unavailable'));
     script.onerror = () => {
       scriptPromise = null;
-      reject(new Error('Turnstile unavailable'));
+      reject(new TurnstileError('Turnstile unavailable'));
     };
     document.head.appendChild(script);
   });
@@ -68,8 +80,9 @@ export async function getTurnstileToken(): Promise<string | null> {
         execution: 'execute',
         appearance: 'interaction-only',
         callback: resolve,
-        'error-callback': () => reject(new Error('Turnstile failed')),
-        'timeout-callback': () => reject(new Error('Turnstile timed out')),
+        'error-callback': () => reject(new TurnstileError('Turnstile failed')),
+        'timeout-callback': () =>
+          reject(new TurnstileError('Turnstile timed out')),
       });
       turnstile.execute(widgetId);
     });

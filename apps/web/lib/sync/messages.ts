@@ -15,6 +15,27 @@ export interface AuthErrorLike {
 /** The two things the sign-in form can be doing. */
 export type AuthMode = 'masuk' | 'daftar';
 
+/** Verifikasi keamanan gagal: sebabnya di klien, obatnya muat ulang. */
+export const TURNSTILE_FAILURE_MESSAGE =
+  'Verifikasi keamanan gagal. Muat ulang halaman lalu coba lagi.';
+
+/** Server tidak terjangkau: sebabnya jaringan, obatnya periksa koneksi. */
+export const NETWORK_FAILURE_MESSAGE =
+  'Tidak bisa menghubungi server. Periksa koneksi lalu coba lagi.';
+
+/**
+ * Label for a thrown submit failure. A Turnstile failure (script blocked,
+ * widget error, timeout) is named as a security-check failure; anything
+ * else thrown on the way to the server is a network failure. Matching is
+ * on the error name so this module stays import-free: the Turnstile client
+ * module is browser-only and must not be pulled in here.
+ */
+export function submitFailureMessage(error: unknown): string {
+  if (error instanceof Error && error.name === 'TurnstileError')
+    return TURNSTILE_FAILURE_MESSAGE;
+  return NETWORK_FAILURE_MESSAGE;
+}
+
 /**
  * Turns an auth failure into something a user can act on.
  *
@@ -35,7 +56,7 @@ export function authErrorMessage(
   const text = (error.message ?? '').toLowerCase();
 
   if (text.includes('verifikasi keamanan')) {
-    return 'Verifikasi keamanan gagal. Muat ulang halaman lalu coba lagi.';
+    return TURNSTILE_FAILURE_MESSAGE;
   }
   if (text.includes('already exists') || text.includes('already registered')) {
     return 'Email ini sudah terdaftar. Coba masuk.';
@@ -84,7 +105,7 @@ export function resetRequestErrorMessage(
   if (error?.status === 503)
     return 'Sinkronisasi cloud belum diaktifkan di server ini.';
   if ((error?.message ?? '').toLowerCase().includes('verifikasi keamanan'))
-    return 'Verifikasi keamanan gagal. Muat ulang halaman lalu coba lagi.';
+    return TURNSTILE_FAILURE_MESSAGE;
   return 'Terjadi kesalahan. Coba lagi.';
 }
 
