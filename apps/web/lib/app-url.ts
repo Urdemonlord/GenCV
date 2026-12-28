@@ -21,13 +21,19 @@ export const APP_URL_FALLBACK = 'https://ayokerja.meowlabs.id';
  * "ayokerja.meowlabs.id", "https://ayokerja.meowlabs.id//" and everything
  * between; canonicals and auth base URLs must come out identical for all of
  * them, or redirects and origin checks break on a formatting detail.
+ * Scheme and host names are case-insensitive, so "HTTPS://..." and bare
+ * "LOCALHOST:3200" normalize the same as their lowercase forms, and the
+ * loopback address 127.0.0.1 stays on http like localhost.
  */
 export function normalizeOrigin(value: string | undefined): string {
   const trimmed = value?.trim().replace(/\/+$/, '');
   if (!trimmed) return '';
-  if (/^https?:\/\//.test(trimmed)) return trimmed;
-  return /^localhost(:\d+)?$/.test(trimmed)
-    ? `http://${trimmed}`
+  const scheme = /^(https?):\/\//i.exec(trimmed);
+  if (scheme) {
+    return `${scheme[1].toLowerCase()}://${trimmed.slice(scheme[0].length)}`;
+  }
+  return /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(trimmed)
+    ? `http://${trimmed.toLowerCase()}`
     : `https://${trimmed}`;
 }
 
