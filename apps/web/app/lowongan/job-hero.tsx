@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Layers,
   ListChecks,
+  Globe2,
   MapPin,
   Search,
   Wallet,
@@ -117,6 +118,20 @@ export function JobHero({
             <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
           </label>
           <label className="flex min-h-[46px] items-center gap-1.5 rounded-[13px] border-[1.5px] border-primary px-2.5 text-xs font-extrabold text-primary sm:min-h-[54px] sm:gap-2 sm:px-3 sm:text-[13px]">
+            <Globe2 className="size-4 shrink-0" aria-hidden="true" />
+            <span className="sr-only">Filter jangkauan remote</span>
+            <select
+              value={filters.remoteScopeFilter}
+              onChange={(e) => filters.setRemoteScopeFilter(e.target.value)}
+              className={filterSelectClass}
+            >
+              <option value="">Remote: Semua jangkauan</option>
+              <option value="mana-saja">Remote dari mana saja</option>
+              <option value="satu-negara">Remote satu negara saja</option>
+            </select>
+            <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
+          </label>
+          <label className="flex min-h-[46px] items-center gap-1.5 rounded-[13px] border-[1.5px] border-primary px-2.5 text-xs font-extrabold text-primary sm:min-h-[54px] sm:gap-2 sm:px-3 sm:text-[13px]">
             <Briefcase className="size-4 shrink-0" aria-hidden="true" />
             <span className="sr-only">Filter tipe kerja</span>
             <select
@@ -200,6 +215,13 @@ export function JobHero({
           <p className="mt-3 text-xs font-semibold text-primary/80">
             Filter pengalaman dicocokkan dari teks lowongan (perkiraan, bukan
             data resmi sumber).
+          </p>
+        )}
+        {filters.remoteScopeFilter && (
+          <p className="mt-3 text-xs font-semibold text-primary/80">
+            Jangkauan remote dibaca dari lokasi dan deskripsi lowongan. Remote
+            dari mana saja berarti worldwide atau Asia. Yang tidak disebut
+            jangkauannya tidak ditampilkan di filter ini.
           </p>
         )}
         {filters.requirementFilter && (

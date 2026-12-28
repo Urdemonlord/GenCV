@@ -10,6 +10,7 @@ import {
   noDegreeText,
   noExperienceText,
   postedTime,
+  remoteScope,
   tabMatches,
   type JobFilterInput,
 } from './job-filters';
@@ -513,5 +514,80 @@ describe('countFeedStats', () => {
       checked: 1,
     });
     expect(countFeedStats(jobs, 'remote').total).toBe(1);
+  });
+});
+
+describe('jangkauan remote', () => {
+  it('worldwide, everywhere, dan Asia berarti dari mana saja', () => {
+    expect(remoteScope(job({ isRemote: true, location: 'Worldwide' }))).toBe(
+      'mana-saja',
+    );
+    expect(
+      remoteScope(job({ isRemote: true, location: 'Remote (Everywhere)' })),
+    ).toBe('mana-saja');
+    expect(
+      remoteScope(job({ isRemote: true, location: 'Asia (Remote)' })),
+    ).toBe('mana-saja');
+    expect(
+      remoteScope(
+        job({
+          isRemote: true,
+          location: 'Remote',
+          description: 'Work from anywhere in the world.',
+        }),
+      ),
+    ).toBe('mana-saja');
+  });
+
+  it('lokasi tempat spesifik berarti satu negara', () => {
+    expect(
+      remoteScope(
+        job({ isRemote: true, location: 'Jakarta Raya (Jarak jauh)' }),
+      ),
+    ).toBe('satu-negara');
+    expect(remoteScope(job({ isRemote: true, location: 'Indonesia' }))).toBe(
+      'satu-negara',
+    );
+  });
+
+  it('restriksi domisili menang atas label worldwide', () => {
+    expect(
+      remoteScope(
+        job({
+          isRemote: true,
+          location: 'Worldwide',
+          description: 'You must be based in Singapore for this role.',
+        }),
+      ),
+    ).toBe('satu-negara');
+  });
+
+  it('remote tanpa keterangan masuk tidak disebut, onsite juga', () => {
+    expect(remoteScope(job({ isRemote: true, location: 'Remote' }))).toBe(
+      'tidak-disebut',
+    );
+    expect(remoteScope(job({ isRemote: false, location: 'Worldwide' }))).toBe(
+      'tidak-disebut',
+    );
+  });
+
+  it('filter hanya meloloskan jangkauan yang dipilih', () => {
+    const jobs = [
+      job({ isRemote: true, location: 'Worldwide', jobUrl: 'https://x/1' }),
+      job({ isRemote: true, location: 'Jakarta', jobUrl: 'https://x/2' }),
+      job({ isRemote: true, location: 'Remote', jobUrl: 'https://x/3' }),
+    ];
+    const manaSaja = filterAndSortJobs(
+      jobs,
+      { ...BASE_INPUT, remoteScopeFilter: 'mana-saja' },
+      new Map(),
+    );
+    expect(manaSaja.map((j) => j.jobUrl)).toEqual(['https://x/1']);
+    const satuNegara = filterAndSortJobs(
+      jobs,
+      { ...BASE_INPUT, remoteScopeFilter: 'satu-negara' },
+      new Map(),
+    );
+    expect(satuNegara.map((j) => j.jobUrl)).toEqual(['https://x/2']);
   });
 });

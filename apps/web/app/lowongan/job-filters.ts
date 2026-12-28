@@ -197,6 +197,40 @@ export function salaryAtLeastIdr(job: HunterJob, minimum: number): boolean {
   return top !== null && top >= minimum;
 }
 
+export type RemoteScope = 'mana-saja' | 'satu-negara' | 'tidak-disebut';
+
+const REMOTE_RESTRICTION =
+  /\b(must|required to|need to) (be )?(based|located|reside|living) in\b|\b(based|located) in [A-Z][a-z]+ only\b|\bonly (for )?(candidates|applicants|residents) (in|from|based)\b|\b(residents?|citizens?) of [A-Z]|\bremote \(?(us|usa|united states|canada|uk|united kingdom|europe) only\b|\bkhusus (domisili|berdomisili|warga)\b|\bwajib (ber)?domisili\b|\bdomisili (di )?[A-Z]/i;
+const REMOTE_WORLDWIDE =
+  /\b(worldwide|everywhere|globally|work from anywhere|remote[- ]first,? (global|worldwide)|anywhere in the world)\b/i;
+const REMOTE_ASIA = /\b(apac|asia[- ]pacific|southeast asia|asia tenggara)\b/i;
+
+/**
+ * Jangkauan remote dari lokasi dan deskripsi feed, bukan karangan.
+ * Restriksi domisili di deskripsi menang atas label lokasi. Lokasi
+ * worldwide, everywhere, global, atau Asia berarti bisa dari Indonesia.
+ * Lokasi tempat spesifik berarti remote terbatas satu negara itu.
+ * Lokasi hanya "Remote" atau kosong tanpa keterangan deskripsi masuk
+ * tidak-disebut, tidak dipaksa ke kategori mana pun.
+ */
+export function remoteScope(job: HunterJob): RemoteScope {
+  if (!isRemoteJob(job)) return 'tidak-disebut';
+  const location = (job.location ?? '').trim();
+  const description = job.description ?? '';
+  if (REMOTE_RESTRICTION.test(description)) return 'satu-negara';
+  if (/\b(worldwide|everywhere|global)\b/i.test(location)) return 'mana-saja';
+  if (/^asia\b/i.test(location)) return 'mana-saja';
+  if (REMOTE_WORLDWIDE.test(description)) return 'mana-saja';
+  if (REMOTE_ASIA.test(description) && !location) return 'mana-saja';
+  const place = location
+    .replace(/\(?\b(remote|jarak jauh|dari rumah|wfh)\b\)?/gi, '')
+    .replace(/[(),]/g, ' ')
+    .trim();
+  if (place) return 'satu-negara';
+  if (REMOTE_ASIA.test(description)) return 'mana-saja';
+  return 'tidak-disebut';
+}
+
 export interface JobFilterInput {
   view: View;
   saved: Set<string>;
@@ -208,6 +242,8 @@ export interface JobFilterInput {
   salaryFilter?: string;
   /** 'tanpa-pengalaman' atau 'tanpa-ijazah', dari teks deskripsi saja. */
   requirementFilter?: string;
+  /** 'mana-saja' atau 'satu-negara', jangkauan remote dari teks feed. */
+  remoteScopeFilter?: string;
   /** URL lowongan yang dilacak statusnya, untuk view Lamaran Saya. */
   tracked?: Set<string>;
   tab: Tab;
@@ -272,6 +308,8 @@ export function filterAndSortJobs(
     )
       return false;
     if (input.requirementFilter === 'tanpa-ijazah' && !noDegreeText(job))
+      return false;
+    if (input.remoteScopeFilter && remoteScope(job) !== input.remoteScopeFilter)
       return false;
     if (!tabMatches(job, input.tab)) return false;
     return true;
