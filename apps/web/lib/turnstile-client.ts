@@ -93,10 +93,12 @@ export function executeTurnstile(
       () => reject(new TurnstileError('Turnstile timed out')),
       timeoutMs,
     );
-    const settle = <T,>(fn: (value: T) => void) => (value: T) => {
-      clearTimeout(timer);
-      fn(value);
-    };
+    const settle =
+      <T>(fn: (value: T) => void) =>
+      (value: T) => {
+        clearTimeout(timer);
+        fn(value);
+      };
     try {
       const widgetId = turnstile.render(container, {
         sitekey: siteKey,

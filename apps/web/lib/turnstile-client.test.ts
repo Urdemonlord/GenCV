@@ -46,9 +46,9 @@ describe('executeTurnstile', () => {
         return 'widget-1';
       },
     });
-    await expect(
-      executeTurnstile(api, container, '0x4AAAAAAA'),
-    ).resolves.toBe('token-abc');
+    await expect(executeTurnstile(api, container, '0x4AAAAAAA')).resolves.toBe(
+      'token-abc',
+    );
   });
 
   it('wraps a synchronous render throw as TurnstileError', async () => {
