@@ -1,6 +1,6 @@
 import { normalizeCV } from './normalize';
 import { emptyCV, newId, type CV } from './model';
-import type { TemplateId } from './templates';
+import { toTemplateId, type TemplateId } from './templates';
 
 /**
  * Several CVs per device (typically one per job application), kept in localStorage:
@@ -34,12 +34,39 @@ function summarize(id: string, cv: CV, updatedAt: number): CvSummary {
   };
 }
 
+/**
+ * Satu entri indeks yang sah, atau null. Indeks adalah data tersimpan lama:
+ * bentuknya bisa dari versi lama, tulisan yang terputus, atau suntingan
+ * tangan. Entri yang tidak sah dibuang, bukan dibiarkan meledak di sort
+ * listDocuments dan menjatuhkan halaman yang membacanya (/lowongan,
+ * /dashboard) jadi "Application error".
+ */
+function parseSummary(entry: unknown): CvSummary | null {
+  if (typeof entry !== 'object' || entry === null) return null;
+  const e = entry as Record<string, unknown>;
+  if (typeof e.id !== 'string' || e.id === '') return null;
+  const text = (v: unknown) => (typeof v === 'string' ? v : '');
+  return {
+    id: e.id,
+    title: text(e.title),
+    name: text(e.name),
+    headline: text(e.headline),
+    template: toTemplateId(e.template),
+    hasJobDescription: e.hasJobDescription === true,
+    updatedAt:
+      typeof e.updatedAt === 'number' && Number.isFinite(e.updatedAt)
+        ? e.updatedAt
+        : 0,
+  };
+}
+
 function readIndex(storage: Storage): CvSummary[] | null {
   const raw = storage.getItem(INDEX_KEY);
   if (raw === null) return null;
   try {
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map(parseSummary).filter((s): s is CvSummary => s !== null);
   } catch {
     return [];
   }
@@ -57,7 +84,8 @@ function migrateLegacy(storage: Storage): CvSummary[] {
     try {
       const cv = normalizeCV(JSON.parse(legacy));
       const id = newId('cv');
-      const updatedAt = Number(storage.getItem(LEGACY_SAVED_AT_KEY)) || Date.now();
+      const updatedAt =
+        Number(storage.getItem(LEGACY_SAVED_AT_KEY)) || Date.now();
       storage.setItem(docKey(id), JSON.stringify(cv));
       index.push(summarize(id, cv, updatedAt));
     } catch {
@@ -104,10 +132,17 @@ interface DocumentSnapshot {
 }
 
 function snapshotDocument(storage: Storage, id: string): DocumentSnapshot {
-  return { docRaw: storage.getItem(docKey(id)), indexRaw: storage.getItem(INDEX_KEY) };
+  return {
+    docRaw: storage.getItem(docKey(id)),
+    indexRaw: storage.getItem(INDEX_KEY),
+  };
 }
 
-function restoreDocument(storage: Storage, id: string, snapshot: DocumentSnapshot) {
+function restoreDocument(
+  storage: Storage,
+  id: string,
+  snapshot: DocumentSnapshot,
+) {
   // Best effort: restoring can itself throw (the quota is still full), but the
   // original error is the one the caller must see, so a failed restore never
   // masks it.
@@ -136,7 +171,10 @@ function applyDocumentChange(storage: Storage, id: string, mutate: () => void) {
   }
 }
 
-export function loadDocument(id: string, storage: Storage = localStorage): CV | null {
+export function loadDocument(
+  id: string,
+  storage: Storage = localStorage,
+): CV | null {
   const raw = storage.getItem(docKey(id));
   if (raw === null) return null;
   try {
@@ -152,7 +190,12 @@ export function loadDocument(id: string, storage: Storage = localStorage): CV | 
  * make it look newer than the server on the next round, so it would be uploaded back every
  * time and the two sides would never converge.
  */
-export function saveDocument(id: string, cv: CV, storage: Storage = localStorage, updatedAt = Date.now()): number {
+export function saveDocument(
+  id: string,
+  cv: CV,
+  storage: Storage = localStorage,
+  updatedAt = Date.now(),
+): number {
   // Read the index before taking the snapshot: on a first run this migrates the
   // legacy draft, and the snapshot must be of the post-migration state, or a
   // rollback would drop the migrated document from the index.
@@ -165,18 +208,27 @@ export function saveDocument(id: string, cv: CV, storage: Storage = localStorage
   return updatedAt;
 }
 
-export function createDocument(cv: CV = emptyCV(), storage: Storage = localStorage): string {
+export function createDocument(
+  cv: CV = emptyCV(),
+  storage: Storage = localStorage,
+): string {
   const id = newId('cv');
   saveDocument(id, cv, storage);
   return id;
 }
 
 /** A copy to tailor for another job: same content, without the previous job ad. */
-export function duplicateDocument(id: string, storage: Storage = localStorage): string | null {
+export function duplicateDocument(
+  id: string,
+  storage: Storage = localStorage,
+): string | null {
   const cv = loadDocument(id, storage);
   if (!cv) return null;
   const title = cv.title.trim() || cv.personalInfo.headline.trim() || 'CV';
-  return createDocument({ ...cv, title: `${title} (salinan)`, jobDescription: '' }, storage);
+  return createDocument(
+    { ...cv, title: `${title} (salinan)`, jobDescription: '' },
+    storage,
+  );
 }
 
 export function deleteDocument(id: string, storage: Storage = localStorage) {
