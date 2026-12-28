@@ -226,10 +226,7 @@ export function AuthForm({
                   onBlur={(event) =>
                     setFieldErrors((prev) => ({
                       ...prev,
-                      password: cekKataSandi(
-                        event.currentTarget.value,
-                        mode,
-                      ),
+                      password: cekKataSandi(event.currentTarget.value, mode),
                     }))
                   }
                   onChange={() =>

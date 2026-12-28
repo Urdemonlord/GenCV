@@ -28,9 +28,7 @@ describe('validasi inline kata sandi', () => {
     expect(cekKataSandi('', 'masuk')).toBe('Password wajib diisi.');
   });
   it('daftar minimal 8 karakter', () => {
-    expect(cekKataSandi(pendek, 'daftar')).toBe(
-      'Password minimal 8 karakter.',
-    );
+    expect(cekKataSandi(pendek, 'daftar')).toBe('Password minimal 8 karakter.');
     expect(cekKataSandi(panjang, 'daftar')).toBeUndefined();
   });
   it('masuk tidak menuntut panjang, password lama tetap bisa dicoba', () => {
