@@ -13,9 +13,7 @@
  */
 export const TURNSTILE_SITE_KEY_FALLBACK = '0x4AaKPxtp3CxdWqCsLrB1s';
 
-export function resolveTurnstileSiteKey(
-  envKey: string | undefined,
-): string {
+export function resolveTurnstileSiteKey(envKey: string | undefined): string {
   return envKey?.trim() ? envKey.trim() : TURNSTILE_SITE_KEY_FALLBACK;
 }
 
@@ -34,7 +32,8 @@ declare global {
 const SITE_KEY = resolveTurnstileSiteKey(
   process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
 );
-const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+const SCRIPT_URL =
+  'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
 let scriptPromise: Promise<TurnstileApi> | null = null;
 
@@ -43,7 +42,10 @@ function loadScript(): Promise<TurnstileApi> {
     const script = document.createElement('script');
     script.src = SCRIPT_URL;
     script.async = true;
-    script.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error('Turnstile unavailable')));
+    script.onload = () =>
+      window.turnstile
+        ? resolve(window.turnstile)
+        : reject(new Error('Turnstile unavailable'));
     script.onerror = () => {
       scriptPromise = null;
       reject(new Error('Turnstile unavailable'));
