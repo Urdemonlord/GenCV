@@ -25,7 +25,7 @@ import {
 } from './job-list-types';
 
 const filterSelectClass =
-  'w-full appearance-none bg-transparent py-3 text-[13px] font-extrabold text-primary outline-none sm:py-3.5 sm:text-sm [&>option]:bg-white [&>option]:text-foreground';
+  'w-full min-w-0 appearance-none bg-transparent py-3 text-[13px] font-extrabold text-primary outline-none sm:py-3.5 sm:text-sm [&>option]:bg-white [&>option]:text-foreground';
 
 /** Hero portal ala mockup Ayo Kerja: seksi kuning, headline, megaphone. */
 export function JobHero({
@@ -125,9 +125,9 @@ export function JobHero({
               onChange={(e) => filters.setRemoteScopeFilter(e.target.value)}
               className={filterSelectClass}
             >
-              <option value="">Remote: Semua jangkauan</option>
-              <option value="mana-saja">Remote dari mana saja</option>
-              <option value="satu-negara">Remote satu negara saja</option>
+              <option value="">Remote: Semua</option>
+              <option value="mana-saja">Remote: Mana saja</option>
+              <option value="satu-negara">Remote: 1 negara</option>
             </select>
             <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
           </label>
@@ -191,8 +191,8 @@ export function JobHero({
             >
               <option value="">Gaji</option>
               <option value="ada">Ada gaji</option>
-              <option value="idr5">IDR 5 juta per bulan ke atas</option>
-              <option value="idr10">IDR 10 juta per bulan ke atas</option>
+              <option value="idr5">IDR 5jt+/bulan</option>
+              <option value="idr10">IDR 10jt+/bulan</option>
             </select>
             <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
           </label>
