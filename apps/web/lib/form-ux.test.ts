@@ -26,13 +26,13 @@ describe('validasi inline password', () => {
     expect(validatePassword('', 'masuk')).toBe('Password wajib diisi.');
   });
   it('daftar minimal 8 karakter', () => {
-    expect(validatePassword('pendek', 'daftar')).toBe(
+    expect(validatePassword('abc', 'daftar')).toBe(
       'Password minimal 8 karakter.',
     );
-    expect(validatePassword('cukup-panjang', 'daftar')).toBeUndefined();
+    expect(validatePassword('abcdefghij', 'daftar')).toBeUndefined();
   });
   it('masuk tidak menuntut panjang, password lama tetap bisa dicoba', () => {
-    expect(validatePassword('pendek', 'masuk')).toBeUndefined();
+    expect(validatePassword('abc', 'masuk')).toBeUndefined();
   });
 });
 
