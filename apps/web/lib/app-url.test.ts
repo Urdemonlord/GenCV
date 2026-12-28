@@ -41,3 +41,26 @@ describe('resolveAppUrl', () => {
     ).toBe('http://localhost:3200');
   });
 });
+
+describe('normalizeOrigin via resolveAppUrl', () => {
+  it('gives a bare explicit host its https scheme', () => {
+    expect(resolveAppUrl('ayokerja.meowlabs.id', undefined, 'production')).toBe(
+      'https://ayokerja.meowlabs.id',
+    );
+  });
+
+  it('strips every trailing slash, not just one', () => {
+    expect(
+      resolveAppUrl('https://ayokerja.meowlabs.id//', undefined, 'production'),
+    ).toBe('https://ayokerja.meowlabs.id');
+    expect(
+      resolveAppUrl('ayokerja.meowlabs.id///', undefined, 'production'),
+    ).toBe('https://ayokerja.meowlabs.id');
+  });
+
+  it('keeps bare localhost on http', () => {
+    expect(resolveAppUrl('localhost:3200', undefined, 'development')).toBe(
+      'http://localhost:3200',
+    );
+  });
+});

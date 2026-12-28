@@ -36,7 +36,7 @@ export class TurnstileError extends Error {
   }
 }
 
-interface TurnstileApi {
+export interface TurnstileApi {
   render(container: HTMLElement, options: Record<string, unknown>): string;
   execute(widgetId: string): void;
   reset(widgetId: string): void;
@@ -74,6 +74,58 @@ function loadScript(): Promise<TurnstileApi> {
   return scriptPromise;
 }
 
+/**
+ * Render and execute one widget, resolving with its token. Every failure
+ * path rejects with TurnstileError, including render/execute throwing
+ * synchronously (bad site key, blocked iframe) and a challenge that never
+ * answers: without the cap the form sat on "Mengirim…" forever, proven in
+ * headless Chrome on 29 Dec 2026. Two minutes leaves a human time to solve
+ * the visible checkbox.
+ */
+export function executeTurnstile(
+  turnstile: TurnstileApi,
+  container: HTMLElement,
+  siteKey: string,
+  timeoutMs = 120_000,
+): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new TurnstileError('Turnstile timed out')),
+      timeoutMs,
+    );
+    const settle =
+      <T>(fn: (value: T) => void) =>
+      (value: T) => {
+        clearTimeout(timer);
+        fn(value);
+      };
+    try {
+      const widgetId = turnstile.render(container, {
+        sitekey: siteKey,
+        execution: 'execute',
+        appearance: 'interaction-only',
+        callback: settle(resolve),
+        'error-callback': (code?: string) =>
+          settle(reject)(
+            new TurnstileError(`Turnstile failed: ${code ?? 'unknown'}`),
+          ),
+        'timeout-callback': () =>
+          settle(reject)(new TurnstileError('Turnstile timed out')),
+      });
+      turnstile.execute(widgetId);
+    } catch (error) {
+      clearTimeout(timer);
+      reject(
+        error instanceof TurnstileError
+          ? error
+          : new TurnstileError(
+              `Turnstile failed: ${error instanceof Error ? error.message : 'unknown'}`,
+            ),
+      );
+    }
+  });
+}
+
 export async function getTurnstileToken(): Promise<string | null> {
   if (!SITE_KEY) return null;
   const turnstile = await loadScript();
@@ -86,19 +138,7 @@ export async function getTurnstileToken(): Promise<string | null> {
     'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;';
   document.body.appendChild(container);
   try {
-    return await new Promise<string>((resolve, reject) => {
-      const widgetId = turnstile.render(container, {
-        sitekey: SITE_KEY,
-        execution: 'execute',
-        appearance: 'interaction-only',
-        callback: resolve,
-        'error-callback': (code?: string) =>
-          reject(new TurnstileError(`Turnstile failed: ${code ?? 'unknown'}`)),
-        'timeout-callback': () =>
-          reject(new TurnstileError('Turnstile timed out')),
-      });
-      turnstile.execute(widgetId);
-    });
+    return await executeTurnstile(turnstile, container, SITE_KEY);
   } finally {
     container.remove();
   }
