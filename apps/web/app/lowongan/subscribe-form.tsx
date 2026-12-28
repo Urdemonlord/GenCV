@@ -6,13 +6,16 @@ import { getTurnstileToken } from '@/lib/turnstile-client';
 
 /**
  * New-jobs digest signup, weekly or daily, with optional keywords and city.
- * The answer is always the same generic message, matching the API, so the
- * form never reveals whether an address is subscribed. A confirmed address
- * changing preferences gets a confirm email first.
+ * The success answer is always the same generic message, matching the API,
+ * so the form never reveals whether an address is subscribed. A network
+ * failure is shown honestly with a retry, because it reveals nothing about
+ * the address. A confirmed address changing preferences gets a confirm
+ * email first.
  */
 export function SubscribeForm() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -23,9 +26,10 @@ export function SubscribeForm() {
     const city = String(form.get('city') ?? '').trim();
     if (!email || busy) return;
     setBusy(true);
+    setFailed(false);
     try {
       const turnstileToken = await getTurnstileToken();
-      await fetch('/api/subscribe', {
+      const response = await fetch('/api/subscribe', {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -33,12 +37,20 @@ export function SubscribeForm() {
         },
         body: JSON.stringify({ email, keywords, frequency, city }),
       });
+      if (!response.ok) throw new Error('subscribe failed');
+      setDone(true);
     } catch {
-      // Same generic message either way; a network error must not look different.
+      setFailed(true);
     }
     setBusy(false);
-    setDone(true);
   }
+
+  const fieldClass =
+    'flex min-h-11 items-center rounded-[14px] border-[1.5px] bg-white px-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary';
+  const inputClass =
+    'w-full min-w-0 bg-transparent py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground';
+  const labelClass = 'mb-1.5 block text-sm font-extrabold text-primary';
+  const optionalClass = 'font-medium text-foreground-soft';
 
   return (
     <section
@@ -57,7 +69,7 @@ export function SubscribeForm() {
         <p className="mt-2 max-w-[620px] text-sm font-medium leading-[1.55] text-foreground-soft sm:text-base">
           Lowongan baru masuk tiap hari. Pilih kabar mingguan atau harian, kami
           kirim ringkasannya ke email kamu. Isi kata kunci dan kota bila hanya
-          mau lowongan tertentu, contoh golang, data, marketing di Jakarta.
+          mau lowongan tertentu.
         </p>
         {done ? (
           <p
@@ -68,71 +80,101 @@ export function SubscribeForm() {
             kamu, lalu klik tautannya untuk mulai menerima kabar.
           </p>
         ) : (
-          <form
-            onSubmit={submit}
-            className="mt-4 flex max-w-[980px] flex-col gap-2 lg:flex-row"
-          >
-            <label className="flex min-h-11 flex-1 items-center rounded-[14px] border-[1.5px] border-primary bg-white px-4">
-              <span className="sr-only">Alamat email</span>
-              <input
-                type="email"
-                name="email"
-                required
-                autoComplete="email"
-                placeholder="email@kamu.com"
-                className="w-full min-w-0 bg-transparent py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground"
-              />
-            </label>
-            <label className="flex min-h-11 flex-1 items-center rounded-[14px] border-[1.5px] border-primary bg-white px-4">
-              <span className="sr-only">Kata kunci, boleh kosong</span>
-              <input
-                type="text"
-                name="keywords"
-                placeholder="Kata kunci, boleh kosong"
-                className="w-full min-w-0 bg-transparent py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground"
-              />
-            </label>
-            <label className="flex min-h-11 flex-1 items-center rounded-[14px] border-[1.5px] border-primary bg-white px-4">
-              <span className="sr-only">Kota, boleh kosong</span>
-              <input
-                type="text"
-                name="city"
-                placeholder="Kota, boleh kosong"
-                className="w-full min-w-0 bg-transparent py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground"
-              />
-            </label>
-            <div
-              role="radiogroup"
-              aria-label="Frekuensi kabar"
-              className="flex min-h-11 shrink-0 items-center gap-3 rounded-[14px] border-[1.5px] border-primary bg-white px-4"
-            >
-              <label className="flex items-center gap-1.5 text-sm font-extrabold text-primary">
-                <input
-                  type="radio"
-                  name="frequency"
-                  value="weekly"
-                  defaultChecked
-                  className="size-4 accent-primary"
-                />
-                Mingguan
-              </label>
-              <label className="flex items-center gap-1.5 text-sm font-extrabold text-primary">
-                <input
-                  type="radio"
-                  name="frequency"
-                  value="daily"
-                  className="size-4 accent-primary"
-                />
-                Harian
-              </label>
+          <form onSubmit={submit} className="mt-5 max-w-[980px]">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
+              <div className="lg:flex-[2]">
+                <label htmlFor="berlangganan-email" className={labelClass}>
+                  Alamat email
+                </label>
+                <div className={`${fieldClass} border-primary`}>
+                  <input
+                    id="berlangganan-email"
+                    type="email"
+                    name="email"
+                    required
+                    autoComplete="email"
+                    placeholder="email@kamu.com"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+              <div className="lg:flex-1">
+                <label htmlFor="berlangganan-kata-kunci" className={labelClass}>
+                  Kata kunci <span className={optionalClass}>(opsional)</span>
+                </label>
+                <div className={`${fieldClass} border-primary/40`}>
+                  <input
+                    id="berlangganan-kata-kunci"
+                    type="text"
+                    name="keywords"
+                    placeholder="Contoh: golang, data"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+              <div className="lg:flex-1">
+                <label htmlFor="berlangganan-kota" className={labelClass}>
+                  Kota <span className={optionalClass}>(opsional)</span>
+                </label>
+                <div className={`${fieldClass} border-primary/40`}>
+                  <input
+                    id="berlangganan-kota"
+                    type="text"
+                    name="city"
+                    placeholder="Contoh: Jakarta"
+                    className={inputClass}
+                  />
+                </div>
+              </div>
             </div>
-            <button
-              type="submit"
-              disabled={busy}
-              className="min-h-11 shrink-0 rounded-[14px] bg-primary px-6 text-sm font-extrabold text-white transition hover:bg-primary-strong disabled:opacity-60"
-            >
-              {busy ? 'Mengirim...' : 'Berlangganan'}
-            </button>
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+              <fieldset>
+                <legend className="sr-only">Frekuensi kabar</legend>
+                <div className="flex min-h-11 items-center gap-4">
+                  <span
+                    aria-hidden="true"
+                    className="text-sm font-medium text-foreground-soft"
+                  >
+                    Frekuensi
+                  </span>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2 text-sm font-medium text-foreground has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary">
+                    <input
+                      type="radio"
+                      name="frequency"
+                      value="weekly"
+                      defaultChecked
+                      className="size-4 accent-primary"
+                    />
+                    Mingguan
+                  </label>
+                  <label className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2 text-sm font-medium text-foreground has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary">
+                    <input
+                      type="radio"
+                      name="frequency"
+                      value="daily"
+                      className="size-4 accent-primary"
+                    />
+                    Harian
+                  </label>
+                </div>
+              </fieldset>
+              <button
+                type="submit"
+                disabled={busy}
+                className="min-h-11 shrink-0 rounded-[14px] bg-primary px-6 text-sm font-extrabold text-white transition hover:bg-primary-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60"
+              >
+                {busy ? 'Mengirim...' : failed ? 'Coba lagi' : 'Berlangganan'}
+              </button>
+            </div>
+            {failed ? (
+              <p
+                role="alert"
+                className="mt-3 max-w-[620px] font-bold text-red-700"
+              >
+                Gagal terkirim, jaringan bermasalah. Isianmu tetap ada, tekan
+                Coba lagi.
+              </p>
+            ) : null}
           </form>
         )}
         <p className="mt-3 text-xs font-medium text-foreground-soft">

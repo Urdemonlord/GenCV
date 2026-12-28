@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { Button, Field, Input } from '@/components/ds';
 import { authClient } from '@/lib/sync/auth-client';
 import { runSyncRound } from '@/lib/sync/client';
@@ -38,6 +38,27 @@ export function AuthForm({
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    email?: string;
+    password?: string;
+  }>({});
+  const [showPassword, setShowPassword] = useState(false);
+  const [showName, setShowName] = useState(false);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+
+  const validateEmail = (value: string): string | undefined => {
+    if (!value.trim()) return 'Email wajib diisi.';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()))
+      return 'Format email belum benar, contoh nama@contoh.com.';
+    return undefined;
+  };
+  const validatePassword = (value: string): string | undefined => {
+    if (!value) return 'Password wajib diisi.';
+    if (mode === 'daftar' && value.length < 8)
+      return 'Password minimal 8 karakter.';
+    return undefined;
+  };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -45,6 +66,14 @@ export function AuthForm({
     const email = String(data.get('email') ?? '').trim();
     const password = String(data.get('password') ?? '');
     const name = String(data.get('name') ?? '').trim();
+
+    const emailError = validateEmail(email);
+    const passwordError = validatePassword(password);
+    setFieldErrors({ email: emailError, password: passwordError });
+    if (emailError || passwordError) {
+      (emailError ? emailRef : passwordRef).current?.focus();
+      return;
+    }
 
     setBusy(true);
     setError(null);
@@ -70,7 +99,23 @@ export function AuthForm({
           : await authClient.signIn.email({ email, password });
 
       if (result.error) {
-        setError(authErrorMessage(result.error, mode));
+        const message = authErrorMessage(result.error, mode);
+        if (
+          message.includes('sudah terdaftar') ||
+          message.includes('Format email')
+        ) {
+          setFieldErrors({ email: message });
+          emailRef.current?.focus();
+        } else if (
+          message.includes('Password minimal') ||
+          message.includes('password salah') ||
+          message.includes('tidak bisa dipakai')
+        ) {
+          setFieldErrors({ password: message });
+          passwordRef.current?.focus();
+        } else {
+          setError(message);
+        }
         return;
       }
       // Sinkronisasi best-effort sebelum pindah halaman: gagal sinkron tidak
@@ -115,9 +160,26 @@ export function AuthForm({
         </p>
 
         <form onSubmit={submit} className="mt-8 space-y-4" noValidate>
-          {isSignUp && (
+          {isSignUp && !showName && (
+            <button
+              type="button"
+              className="min-h-11 rounded-lg px-2 text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              disabled={busy}
+              onClick={() => setShowName(true)}
+            >
+              Tambah nama (opsional)
+            </button>
+          )}
+          {isSignUp && showName && (
             <Field
-              label="Nama"
+              label={
+                <>
+                  Nama{' '}
+                  <span className="font-normal text-muted-foreground">
+                    (opsional)
+                  </span>
+                </>
+              }
               hint="Dipakai untuk menyapa kamu. Boleh dikosongkan."
             >
               {(control) => (
@@ -127,21 +189,32 @@ export function AuthForm({
                   autoComplete="name"
                   placeholder="Nama kamu"
                   disabled={busy}
+                  autoFocus
                 />
               )}
             </Field>
           )}
 
-          <Field label="Email">
+          <Field label="Email" error={fieldErrors.email}>
             {(control) => (
               <Input
                 {...control}
+                ref={emailRef}
                 name="email"
                 type="email"
                 required
                 autoComplete="email"
                 placeholder="nama@contoh.com"
                 disabled={busy}
+                onBlur={(event) =>
+                  setFieldErrors((prev) => ({
+                    ...prev,
+                    email: validateEmail(event.currentTarget.value),
+                  }))
+                }
+                onChange={() =>
+                  setFieldErrors((prev) => ({ ...prev, email: undefined }))
+                }
               />
             )}
           </Field>
@@ -149,17 +222,50 @@ export function AuthForm({
           <Field
             label="Password"
             hint={isSignUp ? 'Minimal 8 karakter.' : undefined}
+            error={fieldErrors.password}
           >
             {(control) => (
-              <Input
-                {...control}
-                name="password"
-                type="password"
-                required
-                minLength={8}
-                autoComplete={isSignUp ? 'new-password' : 'current-password'}
-                disabled={busy}
-              />
+              <div className="relative">
+                <Input
+                  {...control}
+                  ref={passwordRef}
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  autoComplete={isSignUp ? 'new-password' : 'current-password'}
+                  disabled={busy}
+                  className="pr-12"
+                  onBlur={(event) =>
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      password: validatePassword(event.currentTarget.value),
+                    }))
+                  }
+                  onChange={() =>
+                    setFieldErrors((prev) => ({
+                      ...prev,
+                      password: undefined,
+                    }))
+                  }
+                />
+                <button
+                  type="button"
+                  aria-label={
+                    showPassword ? 'Sembunyikan password' : 'Lihat password'
+                  }
+                  aria-pressed={showPassword}
+                  disabled={busy}
+                  onClick={() => setShowPassword((value) => !value)}
+                  className="absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                >
+                  {showPassword ? (
+                    <EyeOff className="size-5" aria-hidden="true" />
+                  ) : (
+                    <Eye className="size-5" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
             )}
           </Field>
 
@@ -191,6 +297,7 @@ export function AuthForm({
             onClick={() => {
               setMode(isSignUp ? 'masuk' : 'daftar');
               setError(null);
+              setFieldErrors({});
             }}
           >
             {isSignUp
