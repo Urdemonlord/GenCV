@@ -24,7 +24,19 @@ const securityHeaders = [
 
 const nextConfig = {
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      {
+        // HTML halaman tidak boleh basi di browser: HTML lama menunjuk
+        // chunk rilis sebelumnya yang sudah tidak ada sesudah deploy, dan
+        // halaman jatuh jadi "Application error". Chunk di /_next/static
+        // tetap immutable dari Next sendiri. API tidak ikut aturan ini.
+        source: '/((?!_next/static|_next/image|api/).*)',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' },
+        ],
+      },
+    ];
   },
   images: {
     formats: ['image/avif', 'image/webp'],

@@ -4,6 +4,7 @@ import { Archivo, Plus_Jakarta_Sans } from 'next/font/google';
 import { BRAND } from '@/lib/brand';
 import { FEED_ALTERNATES, SITE_DESCRIPTION, SITE_URL } from '@/lib/seo';
 import { Analytics } from './components/analytics';
+import { ChunkGuard } from './components/chunk-guard';
 import { ViewBeacon } from './components/view-beacon';
 import { Toaster } from './components/ui/toaster';
 
@@ -71,6 +72,7 @@ export default function RootLayout({
     <html lang="id" className={`${fontSans.variable} ${fontDisplay.variable}`}>
       <body className="flex min-h-screen flex-col font-sans *:[main]:flex-1">
         {children}
+        <ChunkGuard />
         <Toaster />
         <Analytics />
         <ViewBeacon />
