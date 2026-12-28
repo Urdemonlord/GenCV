@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { isChunkLoadError, reloadOnceForChunkError } from './chunk-error';
+import {
+  isChunkLoadError,
+  reloadOnceForChunkError,
+  safeSessionStorage,
+} from './chunk-error';
 
 describe('isChunkLoadError', () => {
   it('mengenali error chunk dari webpack dan dynamic import', () => {
@@ -52,5 +56,20 @@ describe('reloadOnceForChunkError', () => {
     expect(reloadOnceForChunkError(throwing, reload)).toBe(false);
     expect(reloadOnceForChunkError(null, reload)).toBe(false);
     expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe('safeSessionStorage', () => {
+  it('akses sessionStorage yang melempar menghasilkan null', () => {
+    vi.stubGlobal('window', {
+      get sessionStorage(): Storage {
+        throw new Error('ditolak');
+      },
+    });
+    try {
+      expect(safeSessionStorage()).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
