@@ -5,7 +5,10 @@ import Link from 'next/link';
 import { Loader2 } from 'lucide-react';
 import { Button, Field, Input } from '@/components/ds';
 import { authClient } from '@/lib/sync/auth-client';
-import { RESET_REQUEST_SENT_MESSAGE } from '@/lib/sync/messages';
+import {
+  RESET_REQUEST_SENT_MESSAGE,
+  resetRequestErrorMessage,
+} from '@/lib/sync/messages';
 import { getTurnstileToken } from '@/lib/turnstile-client';
 
 /**
@@ -39,14 +42,7 @@ export function LupaPasswordForm() {
           : undefined,
       );
       if (result.error) {
-        // 429 dan 503 boleh disebut apa adanya: keduanya tidak membocorkan status email.
-        setError(
-          result.error.status === 429
-            ? 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.'
-            : result.error.status === 503
-              ? 'Sinkronisasi cloud belum diaktifkan di server ini.'
-              : 'Terjadi kesalahan. Coba lagi.',
-        );
+        setError(resetRequestErrorMessage(result.error));
         return;
       }
       setSent(true);

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   authErrorMessage,
   resetPasswordErrorMessage,
+  resetRequestErrorMessage,
   syncStatusLabel,
   type AuthMode,
 } from './messages';
@@ -137,6 +138,32 @@ describe('resetPasswordErrorMessage', () => {
       'Terjadi kesalahan. Coba lagi.',
     );
     expect(resetPasswordErrorMessage(null)).toBe(
+      'Terjadi kesalahan. Coba lagi.',
+    );
+  });
+});
+
+describe('resetRequestErrorMessage', () => {
+  it('names a failed security check instead of a generic error', () => {
+    expect(
+      resetRequestErrorMessage({
+        status: 403,
+        message: 'Verifikasi keamanan gagal. Coba lagi.',
+      }),
+    ).toContain('Verifikasi keamanan gagal');
+    expect(
+      authErrorMessage(
+        { status: 403, message: 'Verifikasi keamanan gagal. Coba lagi.' },
+        'daftar',
+      ),
+    ).toContain('Verifikasi keamanan gagal');
+  });
+
+  it('keeps rate limit and generic failures apart', () => {
+    expect(resetRequestErrorMessage({ status: 429 })).toContain(
+      'Terlalu banyak',
+    );
+    expect(resetRequestErrorMessage({ message: 'boom' })).toBe(
       'Terjadi kesalahan. Coba lagi.',
     );
   });

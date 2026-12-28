@@ -34,6 +34,9 @@ export function authErrorMessage(
 
   const text = (error.message ?? '').toLowerCase();
 
+  if (text.includes('verifikasi keamanan')) {
+    return 'Verifikasi keamanan gagal. Muat ulang halaman lalu coba lagi.';
+  }
   if (text.includes('already exists') || text.includes('already registered')) {
     return 'Email ini sudah terdaftar. Coba masuk.';
   }
@@ -67,6 +70,23 @@ export function authErrorMessage(
  */
 export const RESET_REQUEST_SENT_MESSAGE =
   'Kalau email itu terdaftar, tautan atur ulang password sudah dikirim. Periksa kotak masuk dan folder spam. Tautan berlaku 1 jam.';
+
+/**
+ * Label for a failed reset request. Rate limit, disabled sync, and the
+ * security check may be named plainly: none of them reveals whether the
+ * email is registered.
+ */
+export function resetRequestErrorMessage(
+  error: AuthErrorLike | null | undefined,
+): string {
+  if (error?.status === 429)
+    return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
+  if (error?.status === 503)
+    return 'Sinkronisasi cloud belum diaktifkan di server ini.';
+  if ((error?.message ?? '').toLowerCase().includes('verifikasi keamanan'))
+    return 'Verifikasi keamanan gagal. Muat ulang halaman lalu coba lagi.';
+  return 'Terjadi kesalahan. Coba lagi.';
+}
 
 /** Indonesian label for a failed password reset (expired or reused link, weak password). */
 export function resetPasswordErrorMessage(

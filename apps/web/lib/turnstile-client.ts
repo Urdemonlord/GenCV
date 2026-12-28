@@ -1,9 +1,23 @@
 'use client';
 
 /**
- * Invisible Cloudflare Turnstile challenge, used only when NEXT_PUBLIC_TURNSTILE_SITE_KEY is set.
- * Each token is single-use, so one is fetched per AI request.
+ * Invisible Cloudflare Turnstile challenge. Each token is single-use, so one is
+ * fetched per request.
+ *
+ * The site key is public by design, it ships in every visitor's bundle, so the
+ * production key is the built-in fallback. A build that forgets
+ * NEXT_PUBLIC_TURNSTILE_SITE_KEY must not silently send no token while the
+ * server secret stays set: that mismatch locked password reset and sign-up
+ * behind a generic error on 29 Dec 2026. The env var still wins when set, so
+ * rotating the widget needs no code change.
  */
+export const TURNSTILE_SITE_KEY_FALLBACK = '0x4AaKPxtp3CxdWqCsLrB1s';
+
+export function resolveTurnstileSiteKey(
+  envKey: string | undefined,
+): string {
+  return envKey?.trim() ? envKey.trim() : TURNSTILE_SITE_KEY_FALLBACK;
+}
 
 interface TurnstileApi {
   render(container: HTMLElement, options: Record<string, unknown>): string;
@@ -17,7 +31,9 @@ declare global {
   }
 }
 
-const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+const SITE_KEY = resolveTurnstileSiteKey(
+  process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
+);
 const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
 let scriptPromise: Promise<TurnstileApi> | null = null;
