@@ -1,7 +1,11 @@
 'use client';
 
 import { useEffect } from 'react';
-import { isChunkLoadError, reloadOnceForChunkError } from '@/lib/chunk-error';
+import {
+  isChunkLoadError,
+  reloadOnceForChunkError,
+  safeSessionStorage,
+} from '@/lib/chunk-error';
 
 /**
  * Pengganti layar bawaan Next "Application error". Error chunk sesudah
@@ -17,7 +21,9 @@ export default function ErrorPage({
 }) {
   useEffect(() => {
     if (isChunkLoadError(error)) {
-      reloadOnceForChunkError(sessionStorage, () => window.location.reload());
+      reloadOnceForChunkError(safeSessionStorage(), () =>
+        window.location.reload(),
+      );
     }
   }, [error]);
 

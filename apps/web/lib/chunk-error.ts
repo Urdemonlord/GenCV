@@ -23,17 +23,29 @@ const RELOAD_WINDOW_MS = 30_000;
  * gagal, berhenti: loop muat ulang lebih buruk daripada halaman error.
  */
 export function reloadOnceForChunkError(
-  storage: Pick<Storage, 'getItem' | 'setItem'>,
+  storage: Pick<Storage, 'getItem' | 'setItem'> | null,
   reload: () => void,
   now = Date.now(),
 ): boolean {
+  // Tanpa guard yang bisa ditulis, muat ulang bisa berputar selamanya.
+  // Halaman error dengan tombol manual lebih baik daripada loop.
+  if (!storage) return false;
   try {
     const last = Number(storage.getItem(RELOAD_KEY)) || 0;
     if (now - last < RELOAD_WINDOW_MS) return false;
     storage.setItem(RELOAD_KEY, String(now));
   } catch {
-    // sessionStorage ditolak: tetap muat ulang, guard-nya yang hilang.
+    return false;
   }
   reload();
   return true;
+}
+
+/** sessionStorage bisa melempar saat diakses, bukan hanya saat dipakai. */
+export function safeSessionStorage(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
 }
