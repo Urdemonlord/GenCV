@@ -34,8 +34,10 @@ const nextConfig = {
         // halaman saja: chunk immutable Next, aset public berekstensi,
         // dan API tidak ikut aturan ini.
         source:
-          '/((?!_next/|api/|.*\\.(?:png|jpe?g|svg|webp|avif|ico|txt|xml|webmanifest|woff2?|ttf|css|js|json)$).*)',
-        headers: [{ key: 'Cache-Control', value: 'private, no-cache' }],
+          '/((?!_next/|api/|.*\\.(?:png|jpe?g|gif|bmp|tiff?|svg|webp|avif|ico|cur|mp4|webm|mov|mp3|wav|ogg|pdf|zip|gz|wasm|map|txt|xml|webmanifest|woff2?|ttf|otf|eot|css|js|mjs|json)$).*)',
+        headers: [
+          { key: 'Cache-Control', value: 'private, no-cache, must-revalidate' },
+        ],
       },
     ];
   },
