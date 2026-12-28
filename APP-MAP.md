@@ -1,6 +1,6 @@
 # APP-MAP: Ayo Kerja
 
-Diperbarui: 28 Desember 2026, halaman error sendiri (`apps/web/app/error.tsx`, `apps/web/app/global-error.tsx`) dan guard chunk basi sesudah deploy (`apps/web/app/components/chunk-guard.tsx`). Sebelumnya 28 Desember 2026, form langganan label terlihat, hierarki email, focus ring, error jaringan jujur. Sebelumnya 23 Desember 2026, kepercayaan dan angka feed live, gaji menonjol, filter Tanpa pengalaman dan Tanpa ijazah, alert harian atau mingguan dengan kata kunci dan kota.
+Diperbarui: 28 Desember 2026, filter jangkauan remote di /lowongan (dari mana saja lawan satu negara, klasifikasi di `apps/web/app/lowongan/job-filters.ts`). Sebelumnya 28 Desember 2026, halaman error sendiri (`apps/web/app/error.tsx`, `apps/web/app/global-error.tsx`) dan guard chunk basi sesudah deploy (`apps/web/app/components/chunk-guard.tsx`). Sebelumnya 28 Desember 2026, form langganan label terlihat, hierarki email, focus ring, error jaringan jujur. Sebelumnya 23 Desember 2026, kepercayaan dan angka feed live, gaji menonjol, filter Tanpa pengalaman dan Tanpa ijazah, alert harian atau mingguan dengan kata kunci dan kota.
 Tujuan: agent langsung membuka file pemilik layar, tanpa menebak dari nama folder.
 Aturan: agent yang mengubah, menambah, atau menghapus layar UI wajib memperbarui peta ini pada commit yang sama, supaya peta tidak basi.
 

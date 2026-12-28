@@ -68,6 +68,8 @@ export interface JobFilters {
   setSalaryFilter: (value: string) => void;
   requirementFilter: string;
   setRequirementFilter: (value: string) => void;
+  remoteScopeFilter: string;
+  setRemoteScopeFilter: (value: string) => void;
   tab: Tab;
   setTab: (tab: Tab) => void;
   sort: Sort;
