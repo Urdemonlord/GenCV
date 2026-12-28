@@ -1,13 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { normalizeCV } from './normalize';
-import {
-  createDocument,
-  deleteDocument,
-  duplicateDocument,
-  listDocuments,
-  loadDocument,
-  saveDocument,
-} from './storage';
+import { createDocument, deleteDocument, duplicateDocument, listDocuments, loadDocument, saveDocument } from './storage';
 
 class MemoryStorage implements Storage {
   private data = new Map<string, string>();
@@ -72,31 +65,17 @@ class QuotaStorage implements Storage {
 const docKey = (id: string) => `gencv:doc:${id}`;
 const INDEX_KEY = 'gencv:documents';
 
-const rina = () =>
-  normalizeCV({
-    title: 'CV Data',
-    personalInfo: { fullName: 'Rina' },
-    jobDescription: 'Python',
-  });
+const rina = () => normalizeCV({ title: 'CV Data', personalInfo: { fullName: 'Rina' }, jobDescription: 'Python' });
 
 describe('CV document storage', () => {
   it('migrates the single legacy draft once and removes the old keys', () => {
-    storage.setItem(
-      'cv-data',
-      JSON.stringify({
-        personalInfo: { fullName: 'Rina' },
-        experience: [{ position: 'Dev', description: '- A\n- B' }],
-      }),
-    );
+    storage.setItem('cv-data', JSON.stringify({ personalInfo: { fullName: 'Rina' }, experience: [{ position: 'Dev', description: '- A\n- B' }] }));
     storage.setItem('cv-data-saved-at', '1000');
 
     const docs = listDocuments(storage);
     expect(docs).toHaveLength(1);
     expect(docs[0]).toMatchObject({ name: 'Rina', updatedAt: 1000 });
-    expect(loadDocument(docs[0].id, storage)?.experience[0].bullets).toEqual([
-      'A',
-      'B',
-    ]);
+    expect(loadDocument(docs[0].id, storage)?.experience[0].bullets).toEqual(['A', 'B']);
     expect(storage.getItem('cv-data')).toBeNull();
     expect(listDocuments(storage)).toHaveLength(1);
   });
@@ -106,22 +85,8 @@ describe('CV document storage', () => {
   });
 
   it('creates, saves, duplicates and deletes documents', () => {
-    const id = createDocument(
-      normalizeCV({
-        title: 'CV Data',
-        personalInfo: { fullName: 'Rina' },
-        jobDescription: 'Python',
-      }),
-      storage,
-    );
-    saveDocument(
-      id,
-      normalizeCV({
-        ...loadDocument(id, storage),
-        personalInfo: { fullName: 'Rina A' },
-      }),
-      storage,
-    );
+    const id = createDocument(normalizeCV({ title: 'CV Data', personalInfo: { fullName: 'Rina' }, jobDescription: 'Python' }), storage);
+    saveDocument(id, normalizeCV({ ...loadDocument(id, storage), personalInfo: { fullName: 'Rina A' } }), storage);
     expect(listDocuments(storage)[0]).toMatchObject({ id, name: 'Rina A' });
 
     const copyId = duplicateDocument(id, storage)!;
@@ -144,14 +109,7 @@ describe('CV document storage failure atomicity (finding 005)', () => {
 
     const faulty = new QuotaStorage(storage);
     faulty.failOn.add(INDEX_KEY);
-    expect(() =>
-      saveDocument(
-        id,
-        normalizeCV({ ...rina(), personalInfo: { fullName: 'Rina Baru' } }),
-        faulty,
-        2000,
-      ),
-    ).toThrow('QuotaExceededError');
+    expect(() => saveDocument(id, normalizeCV({ ...rina(), personalInfo: { fullName: 'Rina Baru' } }), faulty, 2000)).toThrow('QuotaExceededError');
 
     faulty.failOn.clear();
     expect(storage.getItem(docKey(id))).toBe(docBefore);
@@ -163,9 +121,7 @@ describe('CV document storage failure atomicity (finding 005)', () => {
   it('a failed first save leaves no orphan document behind', () => {
     const faulty = new QuotaStorage(storage);
     faulty.failOn.add(INDEX_KEY);
-    expect(() => saveDocument('cv-new', rina(), faulty, 2000)).toThrow(
-      'QuotaExceededError',
-    );
+    expect(() => saveDocument('cv-new', rina(), faulty, 2000)).toThrow('QuotaExceededError');
 
     faulty.failOn.clear();
     expect(storage.getItem(docKey('cv-new'))).toBeNull();
@@ -175,34 +131,14 @@ describe('CV document storage failure atomicity (finding 005)', () => {
   it('index entries that are not summaries are dropped, not crashed on', () => {
     // Data tersimpan lama/rusak: entri bukan objek pernah menjatuhkan
     // /lowongan jadi Application error lewat sort updatedAt.
-    storage.setItem(
-      INDEX_KEY,
-      JSON.stringify([
-        null,
-        1,
-        'x',
-        {},
-        { id: 7 },
-        { id: 'cv-lama', template: 'classic', updatedAt: 'kemarin' },
-        {
-          id: 'cv-baru',
-          title: 'CV',
-          name: 'Rina',
-          headline: '',
-          template: 'tech',
-          hasJobDescription: true,
-          updatedAt: 5000,
-        },
-      ]),
-    );
+    storage.setItem(INDEX_KEY, JSON.stringify([
+      null, 1, 'x', {}, { id: 7 },
+      { id: 'cv-lama', template: 'classic', updatedAt: 'kemarin' },
+      { id: 'cv-baru', title: 'CV', name: 'Rina', headline: '', template: 'tech', hasJobDescription: true, updatedAt: 5000 },
+    ]));
     const docs = listDocuments(storage);
     expect(docs.map((d) => d.id)).toEqual(['cv-baru', 'cv-lama']);
-    expect(docs[1]).toMatchObject({
-      title: '',
-      template: 'executive',
-      hasJobDescription: false,
-      updatedAt: 0,
-    });
+    expect(docs[1]).toMatchObject({ title: '', template: 'executive', hasJobDescription: false, updatedAt: 0 });
   });
 
   it('a failed delete leaves the document and its index entry in place', () => {

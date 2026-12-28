@@ -38,4 +38,19 @@ describe('reloadOnceForChunkError', () => {
     expect(reloadOnceForChunkError(storage, reload, 200_000)).toBe(true);
     expect(reload).toHaveBeenCalledTimes(2);
   });
+
+  it('storage melempar atau tidak ada: tidak muat ulang, tidak loop', () => {
+    const reload = vi.fn();
+    const throwing = {
+      getItem: () => {
+        throw new Error('ditolak');
+      },
+      setItem: () => {
+        throw new Error('ditolak');
+      },
+    };
+    expect(reloadOnceForChunkError(throwing, reload)).toBe(false);
+    expect(reloadOnceForChunkError(null, reload)).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+  });
 });

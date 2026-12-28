@@ -1,7 +1,11 @@
 'use client';
 
 import { useEffect } from 'react';
-import { isChunkLoadError, reloadOnceForChunkError } from '@/lib/chunk-error';
+import {
+  isChunkLoadError,
+  reloadOnceForChunkError,
+  safeSessionStorage,
+} from '@/lib/chunk-error';
 
 /**
  * Tab yang dibuka sebelum deploy menunjuk chunk rilis lama. Begitu chunk
@@ -12,12 +16,16 @@ export function ChunkGuard() {
   useEffect(() => {
     const onError = (event: ErrorEvent) => {
       if (isChunkLoadError(event.error ?? event.message)) {
-        reloadOnceForChunkError(sessionStorage, () => window.location.reload());
+        reloadOnceForChunkError(safeSessionStorage(), () =>
+          window.location.reload(),
+        );
       }
     };
     const onRejection = (event: PromiseRejectionEvent) => {
       if (isChunkLoadError(event.reason)) {
-        reloadOnceForChunkError(sessionStorage, () => window.location.reload());
+        reloadOnceForChunkError(safeSessionStorage(), () =>
+          window.location.reload(),
+        );
       }
     };
     window.addEventListener('error', onError);
