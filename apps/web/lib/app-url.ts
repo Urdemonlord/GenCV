@@ -15,14 +15,30 @@ export const APP_URL_FALLBACK = 'https://ayokerja.meowlabs.id';
  * Local dev keeps localhost so canonicals and auth redirects stay local
  * while developing; every other environment gets the real origin.
  */
+/**
+ * Normalize an origin from env: trim, drop every trailing slash, and give a
+ * bare host its scheme (https, http for localhost). Env values arrive as
+ * "ayokerja.meowlabs.id", "https://ayokerja.meowlabs.id//" and everything
+ * between; canonicals and auth base URLs must come out identical for all of
+ * them, or redirects and origin checks break on a formatting detail.
+ */
+export function normalizeOrigin(value: string | undefined): string {
+  const trimmed = value?.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  if (/^https?:\/\//.test(trimmed)) return trimmed;
+  return /^localhost(:\d+)?$/.test(trimmed)
+    ? `http://${trimmed}`
+    : `https://${trimmed}`;
+}
+
 export function resolveAppUrl(
   explicit: string | undefined,
   vercelProductionUrl?: string | undefined,
   nodeEnv: string | undefined = process.env.NODE_ENV,
 ): string {
-  const trimmed = explicit?.trim().replace(/\/$/, '');
-  if (trimmed) return trimmed;
-  const vercel = vercelProductionUrl?.trim().replace(/\/$/, '');
-  if (vercel) return /^https?:\/\//.test(vercel) ? vercel : `https://${vercel}`;
+  const normalized = normalizeOrigin(explicit);
+  if (normalized) return normalized;
+  const vercel = normalizeOrigin(vercelProductionUrl);
+  if (vercel) return vercel;
   return nodeEnv === 'development' ? 'http://localhost:3000' : APP_URL_FALLBACK;
 }

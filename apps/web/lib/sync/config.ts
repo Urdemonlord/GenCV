@@ -4,7 +4,7 @@
  * first and returns 503 instead of crashing, the same pattern as `isAiConfigured()` for AI.
  */
 
-import { resolveAppUrl } from '../app-url';
+import { normalizeOrigin, resolveAppUrl } from '../app-url';
 
 /** Postgres connection string. Any Postgres works; the app only needs one reachable from Vercel. */
 export const DATABASE_URL_ENV = 'DATABASE_URL';
@@ -35,10 +35,11 @@ export function isSyncConfigured(): boolean {
 
 /** Origin for Better Auth. Falls back to the app URL, then to the production origin. */
 export function authBaseUrl(): string | undefined {
-  const explicit =
+  const explicit = normalizeOrigin(
     process.env[AUTH_URL_ENV]?.trim() ||
-    process.env.NEXT_PUBLIC_APP_URL?.trim();
-  if (explicit) return explicit.replace(/\/$/, '');
+      process.env.NEXT_PUBLIC_APP_URL?.trim(),
+  );
+  if (explicit) return explicit;
   // Local dev without an explicit origin keeps Better Auth's own inference
   // (whatever port the dev server picked). Everywhere else a missing env
   // must not become a localhost auth base behind the production proxy.
@@ -63,13 +64,10 @@ export function trustedOrigins(): string[] {
   const base = authBaseUrl();
   if (base) origins.push(base);
 
-  const vercelUrl = process.env.VERCEL_URL?.trim();
   // `VERCEL_URL` is documented as a bare hostname, but a value that already carries a scheme
   // would otherwise become `https://https://…` — an origin that can never match anything.
-  if (vercelUrl)
-    origins.push(
-      /^https?:\/\//.test(vercelUrl) ? vercelUrl : `https://${vercelUrl}`,
-    );
+  const vercelUrl = normalizeOrigin(process.env.VERCEL_URL);
+  if (vercelUrl) origins.push(vercelUrl);
 
   return origins;
 }
