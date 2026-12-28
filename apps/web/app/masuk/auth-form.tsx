@@ -8,6 +8,12 @@ import { authClient } from '@/lib/sync/auth-client';
 import { runSyncRound } from '@/lib/sync/client';
 import { authErrorMessage, type AuthMode } from '@/lib/sync/messages';
 import { getTurnstileToken } from '@/lib/turnstile-client';
+import {
+  authErrorField,
+  passwordToggleLabel,
+  validateEmail,
+  cekKataSandi,
+} from '@/lib/form-ux';
 
 /** Hanya path lokal yang boleh jadi tujuan kembali — bukan URL luar (open redirect). */
 function safeCallbackURL(value: string | undefined): string {
@@ -47,19 +53,6 @@ export function AuthForm({
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
 
-  const validateEmail = (value: string): string | undefined => {
-    if (!value.trim()) return 'Email wajib diisi.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()))
-      return 'Format email belum benar, contoh nama@contoh.com.';
-    return undefined;
-  };
-  const validatePassword = (value: string): string | undefined => {
-    if (!value) return 'Password wajib diisi.';
-    if (mode === 'daftar' && value.length < 8)
-      return 'Password minimal 8 karakter.';
-    return undefined;
-  };
-
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
@@ -68,7 +61,7 @@ export function AuthForm({
     const name = String(data.get('name') ?? '').trim();
 
     const emailError = validateEmail(email);
-    const passwordError = validatePassword(password);
+    const passwordError = cekKataSandi(password, mode);
     setFieldErrors({ email: emailError, password: passwordError });
     if (emailError || passwordError) {
       (emailError ? emailRef : passwordRef).current?.focus();
@@ -100,17 +93,11 @@ export function AuthForm({
 
       if (result.error) {
         const message = authErrorMessage(result.error, mode);
-        if (
-          message.includes('sudah terdaftar') ||
-          message.includes('Format email')
-        ) {
+        const field = authErrorField(message);
+        if (field === 'email') {
           setFieldErrors({ email: message });
           emailRef.current?.focus();
-        } else if (
-          message.includes('Password minimal') ||
-          message.includes('password salah') ||
-          message.includes('tidak bisa dipakai')
-        ) {
+        } else if (field === 'password') {
           setFieldErrors({ password: message });
           passwordRef.current?.focus();
         } else {
@@ -239,7 +226,7 @@ export function AuthForm({
                   onBlur={(event) =>
                     setFieldErrors((prev) => ({
                       ...prev,
-                      password: validatePassword(event.currentTarget.value),
+                      password: cekKataSandi(event.currentTarget.value, mode),
                     }))
                   }
                   onChange={() =>
@@ -251,9 +238,7 @@ export function AuthForm({
                 />
                 <button
                   type="button"
-                  aria-label={
-                    showPassword ? 'Sembunyikan password' : 'Lihat password'
-                  }
+                  aria-label={passwordToggleLabel(showPassword)}
                   aria-pressed={showPassword}
                   disabled={busy}
                   onClick={() => setShowPassword((value) => !value)}
