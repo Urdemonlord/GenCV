@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react';
 import { Mail } from 'lucide-react';
 import { getTurnstileToken } from '@/lib/turnstile-client';
+import { SUBSCRIBE_FAILURE_MESSAGE } from '@/lib/form-ux';
 
 /**
  * New-jobs digest signup, weekly or daily, with optional keywords and city.
@@ -171,8 +172,7 @@ export function SubscribeForm() {
                 role="alert"
                 className="mt-3 max-w-[620px] font-bold text-red-700"
               >
-                Gagal terkirim, jaringan bermasalah. Isianmu tetap ada, tekan
-                Coba lagi.
+                {SUBSCRIBE_FAILURE_MESSAGE} Isianmu tetap ada.
               </p>
             ) : null}
           </form>
