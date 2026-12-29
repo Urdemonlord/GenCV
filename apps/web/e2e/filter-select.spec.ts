@@ -29,6 +29,36 @@ test('dropdown filter custom: klik, keyboard, label gaji plain', async ({
   await expect(gaji).toBeFocused();
   await expect(gaji).toContainText('5 juta ke atas');
 
+  // Panel kolom kanan tidak keluar viewport.
+  const remote = page.getByRole('button', {
+    name: /^Filter jangkauan remote:/,
+  });
+  await remote.click();
+  const remoteList = page.getByRole('listbox', {
+    name: 'Filter jangkauan remote',
+  });
+  const box = await remoteList.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(412);
+  await remoteList
+    .getByRole('option', { name: 'Remote satu negara saja' })
+    .click();
+  await expect(remote).toContainText('1 negara');
+
+  // Label terpanjang terpilih tidak keluar tombol.
+  const syarat = page.getByRole('button', { name: /^Filter syarat:/ });
+  await syarat.click();
+  await page
+    .getByRole('listbox', { name: 'Filter syarat' })
+    .getByRole('option', { name: 'Tanpa pengalaman' })
+    .click();
+  const syaratFits = await syarat.evaluate((el) => {
+    const span = el.querySelector('span');
+    return span ? span.scrollWidth <= span.clientWidth + 1 : false;
+  });
+  expect(syaratFits).toBe(true);
+
   // Label tombol filter utuh di lebar HP, tidak terpotong.
   for (const name of [
     'Filter cara kerja',

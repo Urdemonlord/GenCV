@@ -32,6 +32,7 @@ export function FilterSelect({
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [alignRight, setAlignRight] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -57,6 +58,9 @@ export function FilterSelect({
 
   const openList = () => {
     setActive(selectedIndex);
+    // Kolom kanan di HP: panel rata kanan tombol supaya tidak keluar viewport.
+    const rect = buttonRef.current?.getBoundingClientRect();
+    setAlignRight(!!rect && rect.left + rect.width / 2 > window.innerWidth / 2);
     setOpen(true);
   };
   const choose = (index: number) => {
@@ -113,7 +117,7 @@ export function FilterSelect({
         }
       >
         {icon}
-        <span className="min-w-0 flex-1 whitespace-nowrap">
+        <span className="min-w-0 flex-1 truncate" title={selected?.label}>
           {selected?.shortLabel ?? selected?.label}
         </span>
         <ChevronDown
@@ -127,7 +131,7 @@ export function FilterSelect({
           role="listbox"
           aria-label={ariaLabel}
           onKeyDown={onListKey}
-          className="absolute left-0 top-full z-50 mt-2 w-max min-w-full max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border-2 border-primary bg-white p-1.5 shadow-[4px_4px_0_0_hsl(var(--primary))]"
+          className={`absolute top-full z-50 mt-2 w-max min-w-full max-w-[calc(100vw-2rem)] ${alignRight ? 'right-0' : 'left-0'} overflow-hidden rounded-2xl border-2 border-primary bg-white p-1.5 shadow-[4px_4px_0_0_hsl(var(--primary))]`}
         >
           {options.map((opt, i) => {
             const isSelected = opt.value === value;
