@@ -61,16 +61,17 @@ test('dropdown filter custom: klik, keyboard, label gaji plain', async ({
   });
   expect(syaratFits).toBe(true);
 
-  // Rotasi saat panel terbuka: panel tetap di dalam viewport.
-  await remote.click();
+  // Rotasi menyempit saat panel terbuka: buka di lebar besar, kecilkan
+  // ke 412, panel tetap di dalam viewport.
   await page.setViewportSize({ width: 915, height: 412 });
+  await remote.click();
+  await page.setViewportSize({ width: 412, height: 915 });
   await page.waitForTimeout(300);
   const rotBox = await remoteList.boundingBox();
   expect(rotBox).not.toBeNull();
   expect(rotBox!.x).toBeGreaterThanOrEqual(0);
-  expect(rotBox!.x + rotBox!.width).toBeLessThanOrEqual(915);
+  expect(rotBox!.x + rotBox!.width).toBeLessThanOrEqual(412);
   await page.keyboard.press('Escape');
-  await page.setViewportSize({ width: 412, height: 915 });
 
   // Label tombol filter utuh di lebar HP, tidak terpotong.
   for (const name of [
