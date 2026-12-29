@@ -91,3 +91,64 @@ test('dropdown filter custom: klik, keyboard, label gaji plain', async ({
     expect(fits, name).toBe(true);
   }
 });
+
+test('kombinasi mustahil disesuaikan: Onsite dan jangkauan remote', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await page.goto('/lowongan');
+
+  const cara = page.getByRole('button', { name: /^Filter cara kerja:/ });
+  const remote = page.getByRole('button', {
+    name: /^Filter jangkauan remote:/,
+  });
+
+  // Onsite dulu, lalu Mana saja: Cara Kerja otomatis jadi Remote dan
+  // hasil tidak kosong.
+  await cara.click();
+  await page
+    .getByRole('listbox', { name: 'Filter cara kerja' })
+    .getByRole('option', { name: 'Onsite' })
+    .click();
+  await expect(cara).toContainText('Onsite');
+
+  await remote.click();
+  await page
+    .getByRole('listbox', { name: 'Filter jangkauan remote' })
+    .getByRole('option', { name: 'Remote dari mana saja' })
+    .click();
+  await expect(remote).toContainText('Mana saja');
+  await expect(cara).toContainText('Remote');
+  await expect(
+    page.getByText(/Menampilkan \d+ dari [1-9]\d* lowongan/),
+  ).toBeVisible();
+
+  // 1 negara juga memaksa Remote.
+  await cara.click();
+  await page
+    .getByRole('listbox', { name: 'Filter cara kerja' })
+    .getByRole('option', { name: 'Onsite' })
+    .click();
+  await expect(cara).toContainText('Onsite');
+  await expect(remote).toContainText('Remote: Semua');
+
+  await remote.click();
+  await page
+    .getByRole('listbox', { name: 'Filter jangkauan remote' })
+    .getByRole('option', { name: 'Remote satu negara saja' })
+    .click();
+  await expect(remote).toContainText('1 negara');
+  await expect(cara).toContainText('Remote');
+  await expect(
+    page.getByText(/Menampilkan \d+ dari [1-9]\d* lowongan/),
+  ).toBeVisible();
+
+  // Pilih Onsite sesudahnya: jangkauan remote kembali Semua.
+  await cara.click();
+  await page
+    .getByRole('listbox', { name: 'Filter cara kerja' })
+    .getByRole('option', { name: 'Onsite' })
+    .click();
+  await expect(cara).toContainText('Onsite');
+  await expect(remote).toContainText('Remote: Semua');
+});
