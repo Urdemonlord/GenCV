@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { TAB_LABELS, type JobFilters, type Tab } from './job-list-types';
+import { FilterSelect } from './filter-select';
 
 /** Tab kategori + sortir ala mockup. */
 export function JobTabs({
@@ -53,20 +54,20 @@ export function JobTabs({
           </button>
         ))}
       </div>
-      <label className="mb-2.5 flex items-center gap-2 whitespace-nowrap text-[13px] font-extrabold text-white">
+      <div className="mb-2.5 flex items-center gap-2 whitespace-nowrap text-[13px] font-extrabold text-white">
         Urutkan:
-        <select
+        <FilterSelect
+          ariaLabel="Urutkan lowongan"
+          tone="dark"
           value={filters.sort}
-          onChange={(e) =>
-            filters.setSort(e.target.value as JobFilters['sort'])
-          }
-          className="min-h-6 bg-transparent outline-none [&>option]:bg-white [&>option]:text-foreground"
-        >
-          <option value="relevant">Paling nyambung</option>
-          <option value="newest">Terbaru</option>
-          <option value="title">Nama posisi</option>
-        </select>
-      </label>
+          onChange={(v) => filters.setSort(v as JobFilters['sort'])}
+          options={[
+            { value: 'relevant', label: 'Paling nyambung' },
+            { value: 'newest', label: 'Terbaru' },
+            { value: 'title', label: 'Nama posisi' },
+          ]}
+        />
+      </div>
     </div>
   );
 }

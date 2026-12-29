@@ -4,7 +4,6 @@ import Link from 'next/link';
 import {
   BarChart3,
   Briefcase,
-  ChevronDown,
   Layers,
   ListChecks,
   Globe2,
@@ -23,9 +22,7 @@ import {
   type JobFilters,
   type JobListVariant,
 } from './job-list-types';
-
-const filterSelectClass =
-  'w-full min-w-0 appearance-none bg-transparent py-3 text-[13px] font-extrabold text-primary outline-none sm:py-3.5 sm:text-sm [&>option]:bg-white [&>option]:text-foreground';
+import { FilterSelect } from './filter-select';
 
 /** Hero portal ala mockup Ayo Kerja: seksi kuning, headline, megaphone. */
 export function JobHero({
@@ -103,113 +100,114 @@ export function JobHero({
               Cari
             </button>
           </label>
-          <label className="flex min-h-[46px] items-center gap-1.5 rounded-[13px] border-[1.5px] border-primary px-2.5 text-xs font-extrabold text-primary sm:min-h-[54px] sm:gap-2 sm:px-3 sm:text-[13px]">
-            <MapPin className="size-4 shrink-0" aria-hidden="true" />
-            <span className="sr-only">Filter cara kerja</span>
-            <select
-              value={filters.locationFilter}
-              onChange={(e) => filters.setLocationFilter(e.target.value)}
-              className={filterSelectClass}
-            >
-              <option value="">Cara Kerja: Semua</option>
-              <option value="remote">Remote</option>
-              <option value="onsite">Onsite</option>
-            </select>
-            <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
-          </label>
-          <label className="flex min-h-[46px] items-center gap-1.5 rounded-[13px] border-[1.5px] border-primary px-2.5 text-xs font-extrabold text-primary sm:min-h-[54px] sm:gap-2 sm:px-3 sm:text-[13px]">
-            <Globe2 className="size-4 shrink-0" aria-hidden="true" />
-            <span className="sr-only">Filter jangkauan remote</span>
-            <select
-              value={filters.remoteScopeFilter}
-              onChange={(e) => filters.setRemoteScopeFilter(e.target.value)}
-              className={filterSelectClass}
-            >
-              <option value="">Remote: Semua</option>
-              <option value="mana-saja">Remote: Mana saja</option>
-              <option value="satu-negara">Remote: 1 negara</option>
-            </select>
-            <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
-          </label>
-          <label className="flex min-h-[46px] items-center gap-1.5 rounded-[13px] border-[1.5px] border-primary px-2.5 text-xs font-extrabold text-primary sm:min-h-[54px] sm:gap-2 sm:px-3 sm:text-[13px]">
-            <Briefcase className="size-4 shrink-0" aria-hidden="true" />
-            <span className="sr-only">Filter tipe kerja</span>
-            <select
-              value={filters.typeFilter}
-              onChange={(e) => filters.setTypeFilter(e.target.value)}
-              className={filterSelectClass}
-            >
-              <option value="">Tipe Kerja</option>
-              <option value="full-time">Full-time</option>
-              <option value="part-time">Part-time</option>
-              <option value="contract">Contract</option>
-              <option value="internship">Magang</option>
-            </select>
-            <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
-          </label>
-          <label className="flex min-h-[46px] items-center gap-1.5 rounded-[13px] border-[1.5px] border-primary px-2.5 text-xs font-extrabold text-primary sm:min-h-[54px] sm:gap-2 sm:px-3 sm:text-[13px]">
-            <BarChart3 className="size-4 shrink-0" aria-hidden="true" />
-            <span className="sr-only">Filter pengalaman</span>
-            <select
-              value={filters.experienceFilter}
-              onChange={(e) => filters.setExperienceFilter(e.target.value)}
-              className={filterSelectClass}
-            >
-              <option value="">Pengalaman</option>
-              {EXPERIENCE_OPTIONS.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
-          </label>
-          <label className="flex min-h-[46px] items-center gap-1.5 rounded-[13px] border-[1.5px] border-primary px-2.5 text-xs font-extrabold text-primary sm:min-h-[54px] sm:gap-2 sm:px-3 sm:text-[13px]">
-            <Layers className="size-4 shrink-0" aria-hidden="true" />
-            <span className="sr-only">Filter sumber</span>
-            <select
-              value={filters.sourceFilter}
-              onChange={(e) => filters.setSourceFilter(e.target.value)}
-              className={filterSelectClass}
-            >
-              <option value="">Sumber</option>
-              {sourceCounts.map(([name]) => (
-                <option key={name} value={name.toLowerCase()}>
-                  {name}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
-          </label>
-          <label className="flex min-h-[46px] items-center gap-1.5 rounded-[13px] border-[1.5px] border-primary px-2.5 text-xs font-extrabold text-primary sm:min-h-[54px] sm:gap-2 sm:px-3 sm:text-[13px]">
-            <Wallet className="size-4 shrink-0" aria-hidden="true" />
-            <span className="sr-only">Filter gaji</span>
-            <select
-              value={filters.salaryFilter}
-              onChange={(e) => filters.setSalaryFilter(e.target.value)}
-              className={filterSelectClass}
-            >
-              <option value="">Gaji</option>
-              <option value="ada">Ada gaji</option>
-              <option value="idr5">IDR 5jt+/bulan</option>
-              <option value="idr10">IDR 10jt+/bulan</option>
-            </select>
-            <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
-          </label>
-          <label className="flex min-h-[46px] items-center gap-1.5 rounded-[13px] border-[1.5px] border-primary px-2.5 text-xs font-extrabold text-primary sm:min-h-[54px] sm:gap-2 sm:px-3 sm:text-[13px]">
-            <ListChecks className="size-4 shrink-0" aria-hidden="true" />
-            <span className="sr-only">Filter syarat</span>
-            <select
-              value={filters.requirementFilter}
-              onChange={(e) => filters.setRequirementFilter(e.target.value)}
-              className={filterSelectClass}
-            >
-              <option value="">Syarat: Semua</option>
-              <option value="tanpa-pengalaman">Tanpa pengalaman</option>
-              <option value="tanpa-ijazah">Tanpa ijazah</option>
-            </select>
-            <ChevronDown className="size-4 shrink-0" aria-hidden="true" />
-          </label>
+          <FilterSelect
+            ariaLabel="Filter cara kerja"
+            value={filters.locationFilter}
+            onChange={filters.setLocationFilter}
+            icon={<MapPin className="size-4 shrink-0" aria-hidden="true" />}
+            options={[
+              {
+                value: '',
+                label: 'Semua cara kerja',
+                shortLabel: 'Kerja: Semua',
+              },
+              { value: 'remote', label: 'Remote' },
+              { value: 'onsite', label: 'Onsite' },
+            ]}
+          />
+          <FilterSelect
+            ariaLabel="Filter jangkauan remote"
+            value={filters.remoteScopeFilter}
+            onChange={filters.setRemoteScopeFilter}
+            icon={<Globe2 className="size-4 shrink-0" aria-hidden="true" />}
+            options={[
+              {
+                value: '',
+                label: 'Remote: semua jangkauan',
+                shortLabel: 'Remote: Semua',
+              },
+              {
+                value: 'mana-saja',
+                label: 'Remote dari mana saja',
+                shortLabel: 'Mana saja',
+              },
+              {
+                value: 'satu-negara',
+                label: 'Remote satu negara saja',
+                shortLabel: '1 negara',
+              },
+            ]}
+          />
+          <FilterSelect
+            ariaLabel="Filter tipe kerja"
+            value={filters.typeFilter}
+            onChange={filters.setTypeFilter}
+            icon={<Briefcase className="size-4 shrink-0" aria-hidden="true" />}
+            options={[
+              {
+                value: '',
+                label: 'Semua tipe kerja',
+                shortLabel: 'Tipe kerja',
+              },
+              { value: 'full-time', label: 'Full-time' },
+              { value: 'part-time', label: 'Part-time' },
+              { value: 'contract', label: 'Contract' },
+              { value: 'internship', label: 'Magang' },
+            ]}
+          />
+          <FilterSelect
+            ariaLabel="Filter pengalaman"
+            value={filters.experienceFilter}
+            onChange={filters.setExperienceFilter}
+            icon={<BarChart3 className="size-4 shrink-0" aria-hidden="true" />}
+            options={[
+              {
+                value: '',
+                label: 'Semua pengalaman',
+                shortLabel: 'Pengalaman',
+              },
+              ...EXPERIENCE_OPTIONS.map((opt) => ({
+                value: opt.id,
+                label: opt.label,
+              })),
+            ]}
+          />
+          <FilterSelect
+            ariaLabel="Filter sumber"
+            value={filters.sourceFilter}
+            onChange={filters.setSourceFilter}
+            icon={<Layers className="size-4 shrink-0" aria-hidden="true" />}
+            options={[
+              { value: '', label: 'Semua sumber', shortLabel: 'Sumber' },
+              ...sourceCounts.map(([name]) => ({
+                value: name.toLowerCase(),
+                label: name,
+              })),
+            ]}
+          />
+          <FilterSelect
+            ariaLabel="Filter gaji"
+            value={filters.salaryFilter}
+            onChange={filters.setSalaryFilter}
+            icon={<Wallet className="size-4 shrink-0" aria-hidden="true" />}
+            options={[
+              { value: '', label: 'Semua gaji' },
+              { value: 'ada', label: 'Ada gaji' },
+              { value: 'idr5', label: '5 juta ke atas' },
+              { value: 'idr10', label: '10 juta ke atas' },
+            ]}
+          />
+          <FilterSelect
+            ariaLabel="Filter syarat"
+            value={filters.requirementFilter}
+            onChange={filters.setRequirementFilter}
+            icon={<ListChecks className="size-4 shrink-0" aria-hidden="true" />}
+            options={[
+              { value: '', label: 'Semua syarat', shortLabel: 'Syarat: Semua' },
+              { value: 'tanpa-pengalaman', label: 'Tanpa pengalaman' },
+              { value: 'tanpa-ijazah', label: 'Tanpa ijazah' },
+            ]}
+          />
         </form>
         {filters.experienceFilter && (
           <p className="mt-3 text-xs font-semibold text-primary/80">
