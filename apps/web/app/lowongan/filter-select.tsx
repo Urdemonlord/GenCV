@@ -34,6 +34,8 @@ export function FilterSelect({
   const [active, setActive] = useState(0);
   const [shift, setShift] = useState(0);
   const panelRef = useRef<HTMLDivElement>(null);
+  const shiftRef = useRef(0);
+  shiftRef.current = shift;
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -60,14 +62,25 @@ export function FilterSelect({
   // Clamp panel ke viewport berdasarkan lebar panel sendiri: geser kiri
   // bila tepi kanan keluar, geser kanan bila tepi kiri keluar.
   useLayoutEffect(() => {
-    if (!open || !panelRef.current) return;
-    const rect = panelRef.current.getBoundingClientRect();
-    const margin = 8;
-    if (rect.right > window.innerWidth - margin) {
-      setShift(window.innerWidth - margin - rect.right);
-    } else if (rect.left < margin) {
-      setShift(margin - rect.left);
-    }
+    if (!open) return;
+    const clamp = () => {
+      if (!panelRef.current) return;
+      const rect = panelRef.current.getBoundingClientRect();
+      // Rect terukur sudah termasuk shift lama, kembalikan ke posisi asal.
+      const left = rect.left - shiftRef.current;
+      const right = rect.right - shiftRef.current;
+      const margin = 8;
+      if (right > window.innerWidth - margin) {
+        setShift(window.innerWidth - margin - right);
+      } else if (left < margin) {
+        setShift(margin - left);
+      } else {
+        setShift(0);
+      }
+    };
+    clamp();
+    window.addEventListener('resize', clamp);
+    return () => window.removeEventListener('resize', clamp);
   }, [open]);
 
   const openList = () => {
@@ -111,7 +124,7 @@ export function FilterSelect({
       <button
         ref={buttonRef}
         type="button"
-        aria-label={`${ariaLabel}: ${selected?.shortLabel ?? selected?.label ?? ''}`}
+        aria-label={`${ariaLabel}: ${selected?.label ?? ''}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}

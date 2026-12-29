@@ -92,6 +92,16 @@ describe('normalizeOrigin via resolveAppUrl', () => {
     ).toBe('https://ayokerja.meowlabs.id?Ref=ABC#Top');
   });
 
+  it('lowercases only the host after the last @', () => {
+    expect(
+      resolveAppUrl(
+        'https://User:Pass@AYOKERJA.MEOWLABS.ID',
+        undefined,
+        'production',
+      ),
+    ).toBe('https://User:Pass@ayokerja.meowlabs.id');
+  });
+
   it('keeps bare 127.0.0.1 on http', () => {
     expect(resolveAppUrl('127.0.0.1:3200', undefined, 'development')).toBe(
       'http://127.0.0.1:3200',
