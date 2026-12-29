@@ -31,7 +31,12 @@ export function normalizeOrigin(value: string | undefined): string {
   const scheme = /^(https?):\/\//i.exec(trimmed);
   const rest = scheme ? trimmed.slice(scheme[0].length) : trimmed;
   const cut = rest.search(/[/?#]/);
-  const host = (cut === -1 ? rest : rest.slice(0, cut)).toLowerCase();
+  const authority = cut === -1 ? rest : rest.slice(0, cut);
+  const at = authority.lastIndexOf('@');
+  const host =
+    at === -1
+      ? authority.toLowerCase()
+      : authority.slice(0, at + 1) + authority.slice(at + 1).toLowerCase();
   const path = cut === -1 ? '' : rest.slice(cut);
   if (scheme) {
     return `${scheme[1].toLowerCase()}://${host}${path}`;
