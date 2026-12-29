@@ -131,7 +131,7 @@ export function FilterSelect({
           role="listbox"
           aria-label={ariaLabel}
           onKeyDown={onListKey}
-          className={`absolute top-full z-50 mt-2 w-max min-w-full max-w-[calc(100vw-2rem)] ${alignRight ? 'right-0' : 'left-0'} overflow-hidden rounded-2xl border-2 border-primary bg-white p-1.5 shadow-[4px_4px_0_0_hsl(var(--primary))]`}
+          className={`absolute top-full z-50 mt-2 w-max min-w-full max-w-[calc(100vw-2rem)] ${alignRight ? 'right-0' : 'left-0'} max-h-[60vh] overflow-y-auto rounded-2xl border-2 border-primary bg-white p-1.5 shadow-[4px_4px_0_0_hsl(var(--primary))]`}
         >
           {options.map((opt, i) => {
             const isSelected = opt.value === value;
