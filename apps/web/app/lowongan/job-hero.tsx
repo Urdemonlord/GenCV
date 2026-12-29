@@ -204,7 +204,11 @@ export function JobHero({
             icon={<ListChecks className="size-4 shrink-0" aria-hidden="true" />}
             options={[
               { value: '', label: 'Semua syarat', shortLabel: 'Syarat: Semua' },
-              { value: 'tanpa-pengalaman', label: 'Tanpa pengalaman' },
+              {
+                value: 'tanpa-pengalaman',
+                label: 'Tanpa pengalaman',
+                shortLabel: 'Pemula',
+              },
               { value: 'tanpa-ijazah', label: 'Tanpa ijazah' },
             ]}
           />

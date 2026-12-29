@@ -1,7 +1,7 @@
 'use client';
 
 import { Check, ChevronDown } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 export interface FilterOption {
   value: string;
@@ -32,6 +32,8 @@ export function FilterSelect({
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [shift, setShift] = useState(0);
+  const panelRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -55,8 +57,22 @@ export function FilterSelect({
     if (open) optionRefs.current[active]?.focus();
   }, [open, active]);
 
+  // Clamp panel ke viewport berdasarkan lebar panel sendiri: geser kiri
+  // bila tepi kanan keluar, geser kanan bila tepi kiri keluar.
+  useLayoutEffect(() => {
+    if (!open || !panelRef.current) return;
+    const rect = panelRef.current.getBoundingClientRect();
+    const margin = 8;
+    if (rect.right > window.innerWidth - margin) {
+      setShift(window.innerWidth - margin - rect.right);
+    } else if (rect.left < margin) {
+      setShift(margin - rect.left);
+    }
+  }, [open]);
+
   const openList = () => {
     setActive(selectedIndex);
+    setShift(0);
     setOpen(true);
   };
   const choose = (index: number) => {
@@ -113,7 +129,7 @@ export function FilterSelect({
         }
       >
         {icon}
-        <span className="min-w-0 flex-1 whitespace-nowrap">
+        <span className="min-w-0 flex-1 truncate" title={selected?.label}>
           {selected?.shortLabel ?? selected?.label}
         </span>
         <ChevronDown
@@ -126,8 +142,10 @@ export function FilterSelect({
           id={listId}
           role="listbox"
           aria-label={ariaLabel}
+          ref={panelRef}
+          style={{ transform: `translateX(${shift}px)` }}
           onKeyDown={onListKey}
-          className="absolute left-0 top-full z-50 mt-2 w-max min-w-full max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border-2 border-primary bg-white p-1.5 shadow-[4px_4px_0_0_hsl(var(--primary))]"
+          className={`absolute top-full z-50 mt-2 w-max min-w-full max-w-[calc(100vw-2rem)] left-0 max-h-[60vh] overflow-y-auto rounded-2xl border-2 border-primary bg-white p-1.5 shadow-[4px_4px_0_0_hsl(var(--primary))]`}
         >
           {options.map((opt, i) => {
             const isSelected = opt.value === value;
