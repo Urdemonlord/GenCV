@@ -95,7 +95,7 @@ export function FilterSelect({
       <button
         ref={buttonRef}
         type="button"
-        aria-label={ariaLabel}
+        aria-label={`${ariaLabel}: ${selected?.shortLabel ?? selected?.label ?? ''}`}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listId}

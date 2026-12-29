@@ -6,7 +6,7 @@ test('dropdown filter custom: klik, keyboard, label gaji plain', async ({
   await page.setViewportSize({ width: 412, height: 915 });
   await page.goto('/lowongan');
 
-  const gaji = page.getByRole('button', { name: 'Filter gaji' });
+  const gaji = page.getByRole('button', { name: /^Filter gaji:/ });
   await expect(gaji).toContainText('Semua gaji');
   await gaji.click();
   const list = page.getByRole('listbox', { name: 'Filter gaji' });
@@ -39,7 +39,7 @@ test('dropdown filter custom: klik, keyboard, label gaji plain', async ({
     'Filter gaji',
     'Filter syarat',
   ]) {
-    const btn = page.getByRole('button', { name });
+    const btn = page.getByRole('button', { name: new RegExp(`^${name}:`) });
     const fits = await btn.evaluate((el) => {
       const span = el.querySelector('span');
       return span ? span.scrollWidth <= span.clientWidth : false;
