@@ -1,7 +1,7 @@
 'use client';
 
 import { Check, ChevronDown } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 export interface FilterOption {
   value: string;
@@ -32,7 +32,8 @@ export function FilterSelect({
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const [alignRight, setAlignRight] = useState(false);
+  const [shift, setShift] = useState(0);
+  const panelRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -56,11 +57,22 @@ export function FilterSelect({
     if (open) optionRefs.current[active]?.focus();
   }, [open, active]);
 
+  // Clamp panel ke viewport berdasarkan lebar panel sendiri: geser kiri
+  // bila tepi kanan keluar, geser kanan bila tepi kiri keluar.
+  useLayoutEffect(() => {
+    if (!open || !panelRef.current) return;
+    const rect = panelRef.current.getBoundingClientRect();
+    const margin = 8;
+    if (rect.right > window.innerWidth - margin) {
+      setShift(window.innerWidth - margin - rect.right);
+    } else if (rect.left < margin) {
+      setShift(margin - rect.left);
+    }
+  }, [open]);
+
   const openList = () => {
     setActive(selectedIndex);
-    // Kolom kanan di HP: panel rata kanan tombol supaya tidak keluar viewport.
-    const rect = buttonRef.current?.getBoundingClientRect();
-    setAlignRight(!!rect && rect.left + rect.width / 2 > window.innerWidth / 2);
+    setShift(0);
     setOpen(true);
   };
   const choose = (index: number) => {
@@ -130,8 +142,10 @@ export function FilterSelect({
           id={listId}
           role="listbox"
           aria-label={ariaLabel}
+          ref={panelRef}
+          style={{ transform: `translateX(${shift}px)` }}
           onKeyDown={onListKey}
-          className={`absolute top-full z-50 mt-2 w-max min-w-full max-w-[calc(100vw-2rem)] ${alignRight ? 'right-0' : 'left-0'} max-h-[60vh] overflow-y-auto rounded-2xl border-2 border-primary bg-white p-1.5 shadow-[4px_4px_0_0_hsl(var(--primary))]`}
+          className={`absolute top-full z-50 mt-2 w-max min-w-full max-w-[calc(100vw-2rem)] left-0 max-h-[60vh] overflow-y-auto rounded-2xl border-2 border-primary bg-white p-1.5 shadow-[4px_4px_0_0_hsl(var(--primary))]`}
         >
           {options.map((opt, i) => {
             const isSelected = opt.value === value;

@@ -53,9 +53,10 @@ test('dropdown filter custom: klik, keyboard, label gaji plain', async ({
     .getByRole('listbox', { name: 'Filter syarat' })
     .getByRole('option', { name: 'Tanpa pengalaman' })
     .click();
+  await expect(syarat).toContainText('Pemula');
   const syaratFits = await syarat.evaluate((el) => {
     const span = el.querySelector('span');
-    return span ? span.scrollWidth <= span.clientWidth + 1 : false;
+    return span ? span.scrollWidth <= span.clientWidth : false;
   });
   expect(syaratFits).toBe(true);
 

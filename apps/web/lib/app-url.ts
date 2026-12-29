@@ -30,9 +30,9 @@ export function normalizeOrigin(value: string | undefined): string {
   if (!trimmed) return '';
   const scheme = /^(https?):\/\//i.exec(trimmed);
   const rest = scheme ? trimmed.slice(scheme[0].length) : trimmed;
-  const slash = rest.indexOf('/');
-  const host = (slash === -1 ? rest : rest.slice(0, slash)).toLowerCase();
-  const path = slash === -1 ? '' : rest.slice(slash);
+  const cut = rest.search(/[/?#]/);
+  const host = (cut === -1 ? rest : rest.slice(0, cut)).toLowerCase();
+  const path = cut === -1 ? '' : rest.slice(cut);
   if (scheme) {
     return `${scheme[1].toLowerCase()}://${host}${path}`;
   }

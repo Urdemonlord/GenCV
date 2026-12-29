@@ -82,6 +82,16 @@ describe('normalizeOrigin via resolveAppUrl', () => {
     );
   });
 
+  it('stops host lowercasing at query and fragment', () => {
+    expect(
+      resolveAppUrl(
+        'https://AYOKERJA.MEOWLABS.ID?Ref=ABC#Top',
+        undefined,
+        'production',
+      ),
+    ).toBe('https://ayokerja.meowlabs.id?Ref=ABC#Top');
+  });
+
   it('keeps bare 127.0.0.1 on http', () => {
     expect(resolveAppUrl('127.0.0.1:3200', undefined, 'development')).toBe(
       'http://127.0.0.1:3200',
