@@ -63,4 +63,19 @@ describe('normalizeOrigin via resolveAppUrl', () => {
       'http://localhost:3200',
     );
   });
+
+  it('treats scheme and localhost case-insensitively', () => {
+    expect(
+      resolveAppUrl('HTTPS://ayokerja.meowlabs.id', undefined, 'production'),
+    ).toBe('https://ayokerja.meowlabs.id');
+    expect(resolveAppUrl('LOCALHOST:3200', undefined, 'development')).toBe(
+      'http://localhost:3200',
+    );
+  });
+
+  it('keeps bare 127.0.0.1 on http', () => {
+    expect(resolveAppUrl('127.0.0.1:3200', undefined, 'development')).toBe(
+      'http://127.0.0.1:3200',
+    );
+  });
 });
