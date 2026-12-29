@@ -73,6 +73,15 @@ describe('normalizeOrigin via resolveAppUrl', () => {
     );
   });
 
+  it('lowercases an uppercase host after the scheme', () => {
+    expect(
+      resolveAppUrl('https://AYOKERJA.MEOWLABS.ID', undefined, 'production'),
+    ).toBe('https://ayokerja.meowlabs.id');
+    expect(resolveAppUrl('AYOKERJA.MEOWLABS.ID', undefined, 'production')).toBe(
+      'https://ayokerja.meowlabs.id',
+    );
+  });
+
   it('keeps bare 127.0.0.1 on http', () => {
     expect(resolveAppUrl('127.0.0.1:3200', undefined, 'development')).toBe(
       'http://127.0.0.1:3200',

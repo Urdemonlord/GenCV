@@ -29,12 +29,16 @@ export function normalizeOrigin(value: string | undefined): string {
   const trimmed = value?.trim().replace(/\/+$/, '');
   if (!trimmed) return '';
   const scheme = /^(https?):\/\//i.exec(trimmed);
+  const rest = scheme ? trimmed.slice(scheme[0].length) : trimmed;
+  const slash = rest.indexOf('/');
+  const host = (slash === -1 ? rest : rest.slice(0, slash)).toLowerCase();
+  const path = slash === -1 ? '' : rest.slice(slash);
   if (scheme) {
-    return `${scheme[1].toLowerCase()}://${trimmed.slice(scheme[0].length)}`;
+    return `${scheme[1].toLowerCase()}://${host}${path}`;
   }
-  return /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(trimmed)
-    ? `http://${trimmed.toLowerCase()}`
-    : `https://${trimmed}`;
+  return /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)
+    ? `http://${host}${path}`
+    : `https://${host}${path}`;
 }
 
 export function resolveAppUrl(
