@@ -108,7 +108,7 @@ export function JobTrust({
               CV tersimpan di perangkatmu. Rinciannya ada di{' '}
               <Link
                 href="/privasi"
-                className="font-bold text-primary underline-offset-4 hover:underline"
+                className="-my-3 inline-flex min-h-11 items-center px-1 font-bold text-primary underline-offset-4 hover:underline"
               >
                 kebijakan privasi
               </Link>

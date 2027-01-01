@@ -138,22 +138,30 @@ export function SubscribeForm() {
                   >
                     Frekuensi
                   </span>
-                  <label className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2 text-sm font-medium text-foreground has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary">
+                  <label className="relative flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2 text-sm font-medium text-foreground has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary">
                     <input
                       type="radio"
                       name="frequency"
                       value="weekly"
                       defaultChecked
-                      className="size-4 accent-primary"
+                      className="peer absolute inset-0 size-full cursor-pointer opacity-0"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="size-4 shrink-0 rounded-full border-2 border-primary peer-checked:bg-primary peer-checked:shadow-[inset_0_0_0_3px_white] [forced-color-adjust:none]"
                     />
                     Mingguan
                   </label>
-                  <label className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2 text-sm font-medium text-foreground has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary">
+                  <label className="relative flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] px-2 text-sm font-medium text-foreground has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary">
                     <input
                       type="radio"
                       name="frequency"
                       value="daily"
-                      className="size-4 accent-primary"
+                      className="peer absolute inset-0 size-full cursor-pointer opacity-0"
+                    />
+                    <span
+                      aria-hidden="true"
+                      className="size-4 shrink-0 rounded-full border-2 border-primary peer-checked:bg-primary peer-checked:shadow-[inset_0_0_0_3px_white] [forced-color-adjust:none]"
                     />
                     Harian
                   </label>

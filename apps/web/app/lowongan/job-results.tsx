@@ -91,7 +91,7 @@ export function JobResults({
               <button
                 type="button"
                 onClick={feed.retryBackground}
-                className="rounded-[13px] bg-brand-accent px-4 py-2 text-sm font-extrabold text-primary transition hover:brightness-105"
+                className="inline-flex min-h-11 items-center rounded-[13px] bg-brand-accent px-4 py-2 text-sm font-extrabold text-primary transition hover:brightness-105"
               >
                 Coba lagi
               </button>
@@ -174,7 +174,7 @@ export function JobResults({
                   <button
                     type="button"
                     onClick={onLoadMore}
-                    className="rounded-[13px] bg-brand-accent px-5 py-2.5 text-sm font-extrabold text-primary transition hover:brightness-105"
+                    className="inline-flex min-h-11 items-center rounded-[13px] bg-brand-accent px-5 py-2.5 text-sm font-extrabold text-primary transition hover:brightness-105"
                   >
                     Muat lebih banyak
                   </button>

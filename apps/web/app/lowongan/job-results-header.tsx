@@ -56,7 +56,7 @@ export function JobResultsHeader({
           <select
             value={match.baseId ?? ''}
             onChange={(e) => match.setBaseId(e.target.value)}
-            className="min-w-0 flex-1 truncate rounded-lg border border-white/40 bg-transparent px-2 py-1.5 text-white sm:flex-none sm:max-w-[300px] [&>option]:bg-white [&>option]:text-foreground"
+            className="min-h-11 min-w-0 flex-1 truncate rounded-lg border border-white/40 bg-transparent px-2 py-1.5 text-white sm:flex-none sm:max-w-[300px] [&>option]:bg-white [&>option]:text-foreground"
           >
             <option value="">CV kosong</option>
             {match.bases.map((doc) => (

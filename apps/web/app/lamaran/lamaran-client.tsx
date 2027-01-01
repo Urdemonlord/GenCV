@@ -112,7 +112,7 @@ export function LamaranClient() {
             href={entry.jobUrl}
             target="_blank"
             rel="noreferrer"
-            className="rounded-full border border-line px-4 py-2 text-sm font-medium"
+            className="min-h-11 rounded-full border border-line px-4 py-2 text-sm font-medium"
           >
             Buka lowongan
           </a>
@@ -122,7 +122,7 @@ export function LamaranClient() {
                 type="button"
                 disabled={busy === entry.jobUrl}
                 onClick={() => void setStatus(entry, 'siap')}
-                className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                className="min-h-11 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >
                 Setujui, siap submit
               </button>
@@ -130,7 +130,7 @@ export function LamaranClient() {
                 type="button"
                 disabled={busy === entry.jobUrl}
                 onClick={() => void setStatus(entry, 'dilewati')}
-                className="rounded-full border border-line px-4 py-2 text-sm font-medium disabled:opacity-50"
+                className="min-h-11 rounded-full border border-line px-4 py-2 text-sm font-medium disabled:opacity-50"
               >
                 Lewati
               </button>
@@ -141,7 +141,7 @@ export function LamaranClient() {
               type="button"
               disabled={busy === entry.jobUrl}
               onClick={() => void setStatus(entry, 'antre')}
-              className="rounded-full border border-line px-4 py-2 text-sm font-medium disabled:opacity-50"
+              className="min-h-11 rounded-full border border-line px-4 py-2 text-sm font-medium disabled:opacity-50"
             >
               Batalkan persetujuan
             </button>
@@ -154,7 +154,7 @@ export function LamaranClient() {
                   type="button"
                   disabled={busy === entry.jobUrl}
                   onClick={() => void setStatus(entry, status)}
-                  className="rounded-full border border-line px-4 py-2 text-sm font-medium disabled:opacity-50"
+                  className="min-h-11 rounded-full border border-line px-4 py-2 text-sm font-medium disabled:opacity-50"
                 >
                   Tandai {STATUS_LABEL[status].toLowerCase()}
                 </button>

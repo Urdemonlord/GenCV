@@ -63,12 +63,12 @@ export function JobSidebar({
             <Icon className="size-5 shrink-0" aria-hidden="true" />
             {label}
             {id === 'saved' && (
-              <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] text-white">
+              <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs text-white">
                 {savedCount}
               </span>
             )}
             {id === 'applications' && (
-              <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] text-white">
+              <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs text-white">
                 {applicationsCount}
               </span>
             )}
@@ -90,7 +90,7 @@ export function JobSidebar({
                 filters.setSourceFilter(active ? '' : name.toLowerCase())
               }
               aria-pressed={active}
-              className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-semibold text-white hover:bg-white/10"
+              className="flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-semibold text-white hover:bg-white/10"
             >
               <span
                 className={`grid size-[17px] shrink-0 place-items-center rounded-[5px] border-[1.5px] text-[12px] font-black ${
@@ -102,7 +102,7 @@ export function JobSidebar({
                 ✓
               </span>
               {name}
-              <span className="ml-auto rounded-full bg-white/15 px-2 py-0.5 text-[11px] text-white">
+              <span className="ml-auto rounded-full bg-white/15 px-2 py-0.5 text-xs text-white">
                 {count}
               </span>
             </button>

@@ -40,7 +40,7 @@ export function JobTabs({
             }}
             aria-selected={filters.tab === t.id}
             onClick={() => filters.setTab(t.id)}
-            className={`relative whitespace-nowrap pb-[13px] text-[13px] font-extrabold ${
+            className={`relative min-h-11 whitespace-nowrap pb-[13px] pt-2 text-[13px] font-extrabold ${
               filters.tab === t.id ? 'text-brand-accent' : 'text-white/85'
             }`}
           >
