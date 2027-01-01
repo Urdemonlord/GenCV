@@ -148,7 +148,7 @@ export function SubscribeForm() {
                     />
                     <span
                       aria-hidden="true"
-                      className="size-4 shrink-0 rounded-full border-2 border-primary peer-checked:bg-primary peer-checked:shadow-[inset_0_0_0_3px_white]"
+                      className="size-4 shrink-0 rounded-full border-2 border-primary peer-checked:bg-primary peer-checked:shadow-[inset_0_0_0_3px_white] [forced-color-adjust:none]"
                     />
                     Mingguan
                   </label>
@@ -161,7 +161,7 @@ export function SubscribeForm() {
                     />
                     <span
                       aria-hidden="true"
-                      className="size-4 shrink-0 rounded-full border-2 border-primary peer-checked:bg-primary peer-checked:shadow-[inset_0_0_0_3px_white]"
+                      className="size-4 shrink-0 rounded-full border-2 border-primary peer-checked:bg-primary peer-checked:shadow-[inset_0_0_0_3px_white] [forced-color-adjust:none]"
                     />
                     Harian
                   </label>

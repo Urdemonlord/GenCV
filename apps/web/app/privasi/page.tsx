@@ -141,7 +141,7 @@ export default function PrivacyPage() {
     <LegalPage
       eyebrow="Dokumen legal"
       title="Kebijakan privasi"
-      updated="6 Oktober 2026"
+      updated="2 Januari 2027"
       intro={
         <>
           Kebijakan ini menjelaskan data apa yang diproses Ayo Kerja, layanan

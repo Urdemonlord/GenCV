@@ -29,7 +29,7 @@ export const buttonVariants = cva(
         sm: 'h-11 px-3 text-sm',
         md: 'h-11 px-4 text-sm',
         lg: 'h-12 px-6 text-base',
-        icon: 'size-11',
+        icon: 'size-11 min-h-11 min-w-11',
       },
     },
     defaultVariants: { variant: 'secondary', size: 'md' },

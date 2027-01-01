@@ -290,7 +290,7 @@ export function JobCard({
         )}
         {typeof score === 'number' && match && match.keywords.length > 0 && (
           <details className="w-full text-xs text-foreground-soft">
-            <summary className="flex min-h-11 cursor-pointer items-center font-bold text-primary">
+            <summary className="min-h-11 cursor-pointer py-3 font-bold text-primary">
               Kenapa {score}%? {match.matched.length} dari{' '}
               {match.keywords.length} keyword ada di CV dasar
             </summary>
