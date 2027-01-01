@@ -138,7 +138,7 @@ export function FilterSelect({
         className={
           hero
             ? 'flex min-h-[46px] w-full items-center gap-1.5 rounded-[13px] border-[1.5px] border-primary px-2.5 text-left text-xs font-extrabold text-primary outline-none transition focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-brand-accent sm:min-h-[54px] sm:gap-2 sm:px-3 sm:text-[13px]'
-            : 'flex min-h-9 items-center gap-1.5 rounded-[10px] px-2 text-left text-[13px] font-extrabold text-white outline-none transition focus-visible:ring-2 focus-visible:ring-brand-accent'
+            : 'flex min-h-11 items-center gap-1.5 rounded-[10px] px-2 text-left text-[13px] font-extrabold text-white outline-none transition focus-visible:ring-2 focus-visible:ring-brand-accent'
         }
       >
         {icon}

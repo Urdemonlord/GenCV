@@ -85,7 +85,7 @@ export default async function KabarPage({
                         {slug ? (
                           <Link
                             href={`/lowongan/${slug}`}
-                            className="inline-block min-h-6 py-0.5 hover:underline"
+                            className="-my-2 inline-flex min-h-11 items-center py-0.5 hover:underline"
                           >
                             {job.title}
                           </Link>
@@ -94,7 +94,7 @@ export default async function KabarPage({
                             href={job.jobUrl}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-block min-h-6 py-0.5 hover:underline"
+                            className="-my-2 inline-flex min-h-11 items-center py-0.5 hover:underline"
                           >
                             {job.title}
                           </a>
@@ -113,7 +113,7 @@ export default async function KabarPage({
                           Gaji tidak dicantumkan perusahaan.
                         </p>
                       )}
-                      <p className="mt-1 text-[10px] text-muted-foreground">
+                      <p className="mt-1 text-xs text-muted-foreground">
                         Sumber: {siteName(job.site)}
                         {checked ? ` · Dicek masih buka ${checked}` : ''}
                       </p>

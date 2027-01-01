@@ -211,7 +211,7 @@ export function SiteFooter() {
             Kontak:{' '}
             <a
               href={`mailto:${CONTACT_EMAIL}`}
-              className="inline-flex min-h-6 items-center hover:text-white"
+              className="inline-flex min-h-11 items-center hover:text-white"
             >
               {CONTACT_EMAIL}
             </a>
@@ -223,7 +223,7 @@ export function SiteFooter() {
               <li key={link.href}>
                 <Link
                   href={link.href}
-                  className="inline-flex min-h-6 items-center hover:text-white"
+                  className="inline-flex min-h-11 items-center hover:text-white"
                 >
                   {link.label}
                 </Link>

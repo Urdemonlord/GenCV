@@ -262,7 +262,7 @@ export function CareerIntelligence({
                 id="ci-base-cv"
                 value={baseId ?? ''}
                 onChange={(e) => setBaseId(e.target.value)}
-                className="w-full min-w-0 flex-1 truncate rounded-lg border border-border bg-white px-3 py-2 text-sm font-semibold sm:w-auto sm:flex-none sm:max-w-[320px]"
+                className="min-h-11 w-full min-w-0 flex-1 truncate rounded-lg border border-border bg-white px-3 py-2 text-sm font-semibold sm:w-auto sm:flex-none sm:max-w-[320px]"
               >
                 {bases.map((doc) => (
                   <option key={doc.id} value={doc.id}>

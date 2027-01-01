@@ -10,9 +10,17 @@ interface ScoreRingProps {
 }
 
 /** Circular 0–100 score. Callers must pass a value computed from real data. */
-export function ScoreRing({ value, size = 96, label, caption, className }: ScoreRingProps) {
+export function ScoreRing({
+  value,
+  size = 96,
+  label,
+  caption,
+  className,
+}: ScoreRingProps) {
   const gradientId = useId();
-  const clamped = Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : 0;
+  const clamped = Number.isFinite(value)
+    ? Math.max(0, Math.min(100, Math.round(value)))
+    : 0;
   const stroke = Math.max(6, size / 12);
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -24,7 +32,10 @@ export function ScoreRing({ value, size = 96, label, caption, className }: Score
       aria-valuenow={clamped}
       aria-valuemin={0}
       aria-valuemax={100}
-      className={cn('relative inline-flex items-center justify-center', className)}
+      className={cn(
+        'relative inline-flex items-center justify-center',
+        className,
+      )}
       style={{ width: size, height: size }}
     >
       <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
@@ -34,7 +45,14 @@ export function ScoreRing({ value, size = 96, label, caption, className }: Score
             <stop offset="100%" stopColor="hsl(var(--primary))" />
           </linearGradient>
         </defs>
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="hsl(var(--surface-raised))" strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="hsl(var(--surface-raised))"
+          strokeWidth={stroke}
+        />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -50,10 +68,15 @@ export function ScoreRing({ value, size = 96, label, caption, className }: Score
         />
       </svg>
       <span className="absolute flex flex-col items-center leading-none">
-        <span className="font-bold text-foreground" style={{ fontSize: size * 0.3 }}>
+        <span
+          className="font-bold text-foreground"
+          style={{ fontSize: size * 0.3 }}
+        >
           {clamped}
         </span>
-        {caption && <span className="mt-1 text-[10px] text-muted-foreground">{caption}</span>}
+        {caption && (
+          <span className="mt-1 text-xs text-muted-foreground">{caption}</span>
+        )}
       </span>
     </div>
   );

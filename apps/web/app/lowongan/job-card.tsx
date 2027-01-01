@@ -142,11 +142,11 @@ export function relativePosted(datePosted: string): string | null {
 // Aksi kartu: Button variant accent / brand-outline, versi ringkas.
 const btnCardAccent = cn(
   buttonVariants({ variant: 'accent', size: null }),
-  'rounded-xl px-3 py-2.5 text-xs',
+  'min-h-11 rounded-xl px-3 py-2.5 text-xs',
 );
 const btnCardOutline = cn(
   buttonVariants({ variant: 'brand-outline', size: null }),
-  'rounded-xl px-3 py-2.5 text-xs',
+  'min-h-11 rounded-xl px-3 py-2.5 text-xs',
 );
 
 const META = 'inline-flex items-center gap-1.5';
@@ -204,7 +204,7 @@ export function JobCard({
           <a
             href={detailHref}
             {...detailExternal}
-            className="inline-block min-h-6 py-0.5 hover:underline"
+            className="-my-2 inline-flex min-h-11 items-center py-0.5 hover:underline"
           >
             {job.title}
           </a>
@@ -240,7 +240,7 @@ export function JobCard({
         </div>
         {/* Waktu relatif dihitung dari jam server lalu jam browser; boleh beda sedikit. */}
         <p
-          className="mt-1.5 text-[10px] text-muted-foreground"
+          className="mt-1.5 flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground"
           suppressHydrationWarning
         >
           Sumber:{' '}
@@ -248,14 +248,14 @@ export function JobCard({
             href={job.jobUrl}
             target="_blank"
             rel="noreferrer"
-            className="font-bold text-primary underline-offset-2 hover:underline"
+            className="-my-3 inline-flex min-h-11 items-center px-1 font-bold text-primary underline-offset-2 hover:underline"
           >
             {siteName(job.site)} ↗
           </a>
           {posted ? ` · ${posted}` : ''}
         </p>
         {checked && (
-          <p className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-primary">
+          <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-primary">
             <BadgeCheck className="size-3" aria-hidden="true" />
             Dicek masih buka · {checked}
           </p>
@@ -290,7 +290,7 @@ export function JobCard({
         )}
         {typeof score === 'number' && match && match.keywords.length > 0 && (
           <details className="w-full text-xs text-foreground-soft">
-            <summary className="cursor-pointer font-bold text-primary">
+            <summary className="flex min-h-11 cursor-pointer items-center font-bold text-primary">
               Kenapa {score}%? {match.matched.length} dari{' '}
               {match.keywords.length} keyword ada di CV dasar
             </summary>
@@ -311,7 +311,7 @@ export function JobCard({
         )}
         {posted && (
           <span
-            className="whitespace-nowrap text-[11px] font-semibold text-muted-foreground"
+            className="whitespace-nowrap text-xs font-semibold text-muted-foreground"
             suppressHydrationWarning
           >
             {posted}
@@ -327,7 +327,7 @@ export function JobCard({
             }
             title={saved.isSaved ? 'Tersimpan' : 'Simpan'}
             className={cn(
-              'grid size-[38px] shrink-0 place-items-center rounded-[9px] text-primary transition hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+              'grid size-11 shrink-0 place-items-center rounded-[9px] text-primary transition hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
               saved.isSaved && 'bg-surface',
             )}
           >
@@ -346,7 +346,7 @@ export function JobCard({
               onChange={(e) =>
                 application.onChange(e.target.value as ApplicationStatus | '')
               }
-              className="min-h-6 rounded-lg border border-border bg-white px-2 py-1.5 text-xs font-bold text-foreground"
+              className="min-h-11 rounded-lg border border-border bg-white px-2 py-1.5 text-xs font-bold text-foreground"
             >
               <option value="">Belum dilacak</option>
               {APPLICATION_STATUSES.map((status) => (

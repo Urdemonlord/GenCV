@@ -45,7 +45,11 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-40 border-b border-primary/15 bg-brand-accent">
       <div className="mx-auto flex h-[70px] max-w-[1440px] items-center gap-6 px-4">
-        <Link href="/" className="flex shrink-0 items-center" aria-label="Ayo Kerja Beranda">
+        <Link
+          href="/"
+          className="flex min-h-11 shrink-0 items-center"
+          aria-label="Ayo Kerja Beranda"
+        >
           <Image
             src="/ayo-kerja-logo.png"
             alt=""
@@ -67,8 +71,8 @@ export function SiteHeader() {
                     aria-current={active ? 'page' : undefined}
                     className={
                       active
-                        ? 'rounded-full bg-primary px-3.5 py-2 font-extrabold text-white'
-                        : 'rounded-full px-3.5 py-2 font-extrabold transition-colors hover:bg-primary/10'
+                        ? 'inline-flex min-h-11 items-center rounded-full bg-primary px-3.5 py-2 font-extrabold text-white'
+                        : 'inline-flex min-h-11 items-center rounded-full px-3.5 py-2 font-extrabold transition-colors hover:bg-primary/10'
                     }
                   >
                     {item.label}
@@ -82,7 +86,12 @@ export function SiteHeader() {
           {session ? (
             // Sengaja pendek: email yang panjang membuat header kepanjangan.
             // Identitas, sinkron, dan keluar pindah ke halaman /profil.
-            <Button asChild variant="outline" size="sm" className="border-primary text-primary hover:bg-primary/10">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="border-primary text-primary hover:bg-primary/10"
+            >
               <Link href="/profil">
                 <User aria-hidden="true" />
                 Profil
@@ -90,7 +99,12 @@ export function SiteHeader() {
             </Button>
           ) : (
             <>
-              <Button asChild variant="outline" size="sm" className="hidden border-primary text-primary hover:bg-primary/10 sm:inline-flex">
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="hidden border-primary text-primary hover:bg-primary/10 sm:inline-flex"
+              >
                 <Link href="/masuk">Masuk</Link>
               </Button>
               <Button asChild variant="primary" size="sm">
@@ -112,7 +126,10 @@ export function SiteHeader() {
         </div>
       </div>
       {menuOpen && (
-        <nav aria-label="Menu" className="border-t border-primary/15 bg-brand-accent px-4 py-3 md:hidden">
+        <nav
+          aria-label="Menu"
+          className="border-t border-primary/15 bg-brand-accent px-4 py-3 md:hidden"
+        >
           <ul className="flex flex-col gap-1">
             {NAV.map((item) => {
               const active = isActive(pathname, item.href);

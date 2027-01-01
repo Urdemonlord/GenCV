@@ -220,7 +220,7 @@ export function EditorShell({
                               aria-label="lengkap"
                             />
                           ) : item.optional ? (
-                            <span className="text-[10px] text-muted-foreground">
+                            <span className="text-xs text-muted-foreground">
                               opsional
                             </span>
                           ) : null

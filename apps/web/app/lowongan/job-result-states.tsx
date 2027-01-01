@@ -88,7 +88,7 @@ export function JobMatchBanner({ match }: { match: JobMatch }) {
           </p>
           <a
             href="/editor?new=1"
-            className="rounded-[13px] bg-primary px-4 py-2.5 text-sm font-extrabold text-white"
+            className="inline-flex min-h-11 items-center rounded-[13px] bg-primary px-4 py-2.5 text-sm font-extrabold text-white"
           >
             Buat CV
           </a>

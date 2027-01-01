@@ -289,7 +289,7 @@ export function AuthForm({
         <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm">
           <button
             type="button"
-            className="text-primary hover:underline"
+            className="inline-flex min-h-11 items-center text-primary hover:underline"
             disabled={busy}
             onClick={() => {
               setMode(isSignUp ? 'masuk' : 'daftar');
@@ -304,7 +304,7 @@ export function AuthForm({
           {!isSignUp && (
             <Link
               href="/lupa-password"
-              className="text-primary hover:underline"
+              className="inline-flex min-h-11 items-center text-primary hover:underline"
             >
               Lupa password?
             </Link>
@@ -312,7 +312,10 @@ export function AuthForm({
         </div>
 
         <p className="mt-6 text-sm text-muted-foreground">
-          <Link href="/dashboard" className="hover:underline">
+          <Link
+            href="/dashboard"
+            className="inline-flex min-h-11 items-center hover:underline"
+          >
             Lanjut tanpa akun
           </Link>{' '}
           — CV kamu tetap tersimpan di perangkat ini.
